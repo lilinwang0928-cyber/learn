@@ -6,9 +6,9 @@
 /* 語音切換（VOICEVOX／Kokoro AI 錄音／瀏覽器語音）＋重新整理鍵 — 唱歌學日文系列共用 */
 (function(){
 "use strict";
-var MAP={}, NOVOICE=true, KEY="uta_voice2";
+var MAP={}, NOVOICE=true, KEY="uta_voice3";
 var BASES={voicevox:"audio/vv/",kokoro:"audio/"}, VVMISS={"フューチャー":1};
-var mode="voicevox";
+var mode="browser";
 try{ var sv=localStorage.getItem(KEY); if(sv==="browser"||sv==="kokoro"||sv==="voicevox") mode=sv; }catch(e){}
 
 /* ── 沒有內建語音的瀏覽器：補一個空殼，讓錄音照樣能播 ── */
@@ -493,14 +493,14 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
 <section aria-labelledby="h-use">
   <div class="sh"><span class="no">陸</span><h2 id="h-use">使用說明</h2><small>NOTES</small></div>
   <div class="notes">
-    <div class="nt"><h3>發音</h3><p>預設播放 <b>VOICEVOX 錄音</b>（VOICEVOX:四国めたん），每台裝置聽到的都一樣。可在每頁上方切換成「Kokoro AI」錄音或「瀏覽器」語音；沒有錄到的句子（例如自己輸入的句子、七曜輪的中文講解）會自動用瀏覽器語音。iPhone 若瀏覽器語音沒有聲音，請到「設定 → 輔助使用 → 朗讀內容 → 聲音」下載日語語音。</p></div>
+    <div class="nt"><h3>發音</h3><p>預設使用<b>瀏覽器語音</b>。可在每頁上方改選「VOICEVOX」錄音（VOICEVOX:四国めたん）或「Kokoro AI」錄音，每台裝置聽到的都一樣；沒有錄到的句子（例如自己輸入的句子、七曜輪的中文講解）會自動用瀏覽器語音。iPhone 若瀏覽器語音沒有聲音，請到「設定 → 輔助使用 → 朗讀內容 → 聲音」下載日語語音。</p></div>
     <div class="nt"><h3>錄音</h3><p>第一次使用會詢問麥克風權限，按「允許」。錄音只留在當下的分頁，需要保存請按下載。</p></div>
     <div class="nt"><h3>紀錄</h3><p>筆記與打卡天數存在這台裝置的瀏覽器，換手機或電腦不會同步，清除瀏覽資料也會消失。</p></div>
     <div class="nt"><h3>影片</h3><p>若某些 App 內無法內嵌播放，頁面會自動改成「在 YouTube 開啟」的按鈕。</p></div>
   </div>
 </section>
 
-<footer class="jp">唱歌學日文 系列總覽 · 基礎篇＋五集＋延伸學習 · build 2026-12-09</footer>
+<footer class="jp">唱歌學日文 系列總覽 · 基礎篇＋五集＋延伸學習 · build 2026-12-09b</footer>
 </div>
 
 <!-- 影片視窗 -->
