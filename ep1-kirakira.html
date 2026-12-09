@@ -2,6 +2,131 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<script>
+/* 語音切換（VOICEVOX／Kokoro AI 錄音／瀏覽器語音）＋重新整理鍵 — 唱歌學日文系列共用 */
+(function(){
+"use strict";
+var MAP={"あ":"98fdfc0a74","あい":"cfd6084830","あし":"07edf881b7","あたま":"ffcae03e60","あたま かた ひざ ぽん":"1f88409563","い":"3c01c77f19","いち":"e0ef1ee214","いち に さん よん ご":"f52b677cd5","いちがつ":"32ef2f95c0","いつか":"325bbd592c","う":"af2b29a995","うた":"47e97c8fbf","うみ":"20efa2e0e4","え":"a60311a2fc","えいが":"e29f00262e","えん":"b54e1f4e41","えんぴつ":"d3d3e4e3d1","お":"ac6bc7de71","おおさか":"ea738db6ad","おかあさん":"a2a755f4c0","おそら":"04f8ad0ca5","おとうさん":"35e78f55d0","おにいさん":"ecaf215b03","おねえさん":"8cf44fafbf","おばあさん":"55ab764826","おんせん":"0953db75f2","お空の星":"3475f8a900","か":"288c9e0771","かた":"24d7060bad","かね":"c0b6e1c869","かばん":"090c4c1158","かようび":"f99c2b5c53","が":"a142816563","がっこう":"d969bf3c11","き":"27acc76c00","きっさてん":"8755c0574f","きって":"e72b7d7266","きゃ":"b2b7e45bf3","きゅ":"298ab383a4","きゅう":"850ea8378a","きゅうじゅう":"9a78c480d6","きゅうじゅういち":"14658a254e","きゅうじゅうきゅう":"c5fcfa93b5","きゅうじゅうご":"2ccb9d0a9d","きゅうじゅうさん":"94735e0a53","きゅうじゅうなな":"9c25d9b76e","きゅうじゅうに":"d81da7f7bd","きゅうじゅうはち":"3851f31f46","きゅうじゅうよん":"effae24b1d","きゅうじゅうろく":"4ba4027184","きょ":"d9ee3c16a6","きょう":"858a1996f8","きょうは":"13cca1768e","きょうは かようび です":"886f589c31","きょうは じゅうにがつ みっか です":"fc80123201","きらきら":"70789e8665","きん":"e548b66f2e","きんにく":"32b140ede7","きんようび":"0cbed1b755","ぎ":"9a77c2df49","ぎゃ":"95e3d0ad8f","ぎゅ":"81a5e9e8a0","ぎょ":"08831cb24c","く":"ac94e11218","くうき":"92b91a744a","くがつ":"df2a89c66d","くち":"08c26b98ba","くるま":"d4af6eb1cc","ぐ":"6e159a91b7","け":"d32afeb0ab","けっせき":"86ec8cba01","げ":"9167af511d","げつ":"2dddccacb3","げつようび":"13856bbf7c","こ":"91714b00e5","こいびと":"8916327bcb","ここのか":"653cb7bade","こころ":"e59c4626b7","ご":"27a87259d9","ごがつ":"57ea2d449b","ごじゅう":"298de825d7","ごじゅういち":"1708d79725","ごじゅうきゅう":"600377e36f","ごじゅうご":"188acb7c7a","ごじゅうさん":"f84b68a987","ごじゅうなな":"aa1347aaf9","ごじゅうに":"afd2974136","ごじゅうはち":"221dcc5fba","ごじゅうよん":"e43653da60","ごじゅうろく":"dec10ea50f","ごみばこ":"d5aa4b3578","さ":"7a4faed063","さかな":"c9a3ad83d0","さくら":"7888a6b8d2","さしみ":"302a477b8b","さむらい":"2af104e0cf","さん":"0d0fd2531a","さんがつ":"4a9cd0b6c4","さんじゅう":"4566466751","さんじゅういち":"0de709c96a","さんじゅういちにち":"e793b36536","さんじゅうきゅう":"a351da958d","さんじゅうご":"cf440f8ca7","さんじゅうさん":"458cb5aba4","さんじゅうなな":"04559a83fc","さんじゅうに":"35e4dabfbc","さんじゅうにち":"c0386ed8d6","さんじゅうはち":"53b2cb0b7d","さんじゅうよん":"085fa224e1","さんじゅうろく":"fdb032c1c4","ざ":"d08b423295","ざんねん":"77b15ca265","し":"812f45bfcf","しいたけ":"b5ed99e7d3","しがつ":"d506f13026","しちがつ":"9f4aedbfe5","しっぱい":"389112cadc","しゃ":"b6e3f9666c","しゃしん":"99b7c3e66e","しゅ":"64d0737038","しゅっちょう":"d12ff9f9f6","しょ":"7a5aea5515","しょく":"102a5392fa","しろ":"353f16aa75","しんぶん":"4c1993fed8","じ":"41f11fe610","じゃ":"d91490197b","じゅ":"567ca1db79","じゅう":"c3c54579ea","じゅういち":"291e4d5407","じゅういちがつ":"c9f52fe370","じゅういちにち":"c3fbacec99","じゅうがつ":"e40de08b2d","じゅうきゅう":"4041ff247b","じゅうくにち":"18d54b82d7","じゅうご":"b1e54ac54e","じゅうごにち":"0988982632","じゅうさん":"2ed9951131","じゅうさんにち":"038be9eb0d","じゅうしちにち":"630d0059b7","じゅうなな":"e99a023f24","じゅうに":"4168d78319","じゅうにがつ":"1a7de102f8","じゅうににち":"4b44ce526f","じゅうはち":"b872b71da2","じゅうはちにち":"d06060c220","じゅうよっか":"106d2b4de8","じゅうよん":"cbca1ae852","じゅうろく":"260f5044cc","じゅうろくにち":"1ab3e52909","じょ":"1157598384","じんじゃ":"2877048059","す":"5b8252a1e9","すい":"36026ae0d9","すいようび":"18d9cd747a","ず":"e77eb4831e","せ":"e1c730bd83","せいせき":"8de6e43233","ぜ":"8759dfeb91","そ":"b345d8cc83","そつぎょう":"f0efa5092e","そば":"aea7b47073","ぞ":"bad314622d","た":"cf4d17f99d","たき":"4b178422ff","たま":"2c7a92a80b","たまご":"7446c97eea","だ":"b3d236275f","だいこん":"b9882b0715","ち":"e022bea2e9","ちゃ":"062957be36","ちゅ":"619fdc4f93","ちょ":"4def51326a","ぢ":"139b8c6e1d","つ":"0c414c812b","ついたち":"4c0fa67609","ついたち ふつか みっか":"e74eb3650c","つぎ":"1863eae7cf","づ":"600f5ab1c0","て":"e2d9706115","てら":"946eff4b4d","てんき":"8171cbe9a4","てんどん":"fdad3c7659","で":"7350618fce","です":"b76f99438b","でんしゃ":"c5b48d951d","でんわ":"78b47ae41b","と":"a986a7bc9e","とうきょうへいく":"a09fc24226","とおか":"3061a08124","とけい":"554662dab3","ど":"76504d6136","どうぶつ":"13035a844c","どようび":"d9ccde3f8f","どんぶり":"a5f6bcc19d","な":"478d2f9eb1","なな":"1e0b17cf51","ななじゅう":"4d0161accd","ななじゅういち":"1ca7a2e67b","ななじゅうきゅう":"eaea3edc15","ななじゅうご":"7e68432585","ななじゅうさん":"7fd8b98b70","ななじゅうなな":"153c9fe61d","ななじゅうに":"a46c9c34d8","ななじゅうはち":"0fc0d565cd","ななじゅうよん":"d23e89e179","ななじゅうろく":"0a34333e7f","なのか":"0206a74112","に":"de3d1ecc94","にがつ":"aab2ac2d93","にじゅう":"b37ef4affd","にじゅういち":"0b68747f8c","にじゅういちにち":"32715af229","にじゅうきゅう":"1262c8204d","にじゅうくにち":"eeb475cded","にじゅうご":"4df42f1c24","にじゅうごにち":"d664b9ec89","にじゅうさん":"b7451af850","にじゅうさんにち":"aa8825e236","にじゅうしちにち":"18c55d8f87","にじゅうなな":"ecfa3c0ee1","にじゅうに":"b71d1c7bad","にじゅうににち":"f07a5fe454","にじゅうはち":"a7d9969512","にじゅうはちにち":"3ff6705511","にじゅうよっか":"474ea60ffd","にじゅうよん":"a33c483417","にじゅうろく":"03680266b8","にじゅうろくにち":"28cb682926","にち":"49f89cea8a","にちようび":"8254487a7b","にちようび げつようび かようび":"b4fd8888bc","にほんじん":"d13a0fc29c","にゃ":"be4c29664d","にゅ":"658da3d97e","にょ":"0954bcc575","にんじゃ":"60a07acf7f","ぬ":"ad142ed057","ね":"3a104bbe56","ねこ":"d1ca85a1f5","の":"56377d14d4","は":"1fa0519cfd","はち":"17728bef11","はちがつ":"b6c630b5c7","はちじゅう":"a24e9414b3","はちじゅういち":"82d540e23f","はちじゅうきゅう":"ad2c747a39","はちじゅうご":"0a82eadecf","はちじゅうさん":"0387ed105d","はちじゅうなな":"2c845ddaf0","はちじゅうに":"140534973f","はちじゅうはち":"a570d216be","はちじゅうよん":"02fa01730f","はちじゅうろく":"212aaaab7a","はつか":"bcaea11308","はな":"e37121deba","ば":"d8c158e0a2","ぱ":"81223f8ee5","ひ":"469e92c9cf","ひかる":"480e49da37","ひざ":"96c084d3b1","ひと":"2fb460b795","ひゃ":"f28cd0be88","ひゃく":"1119c7bdbd","ひゅ":"e0e6bdfbd6","ひょ":"0627f89093","び":"5fb5aba499","びゃ":"4d8780b09f","びゅ":"747dbd8ebc","びょ":"0a1cc845fa","ぴ":"749766f43a","ぴゃ":"ef826d2af5","ぴゅ":"984576b5ce","ぴょ":"220216f18a","ふ":"382a438fd4","ふうとう":"5a2aff2b1b","ふつか":"08006d4854","ふね":"82edd929e3","ふゆ":"f7e47c223e","ぶ":"82b3fbb771","ぷ":"224fecb162","へ":"72c746d609","べ":"eefc5770b9","ぺ":"bd1d804433","ほ":"5a340fe475","ほうせき":"c23d4069ce","ほし":"0a63d58c29","ほっかいどう":"6a303036be","ほのお":"b6f8d1c107","ほん":"85e03a8cd4","ほんをよむ":"edac04cdd4","ぼ":"7ebddc8507","ぼうさい":"6a29cbe755","ぼんさい":"7925624eb4","ぽ":"06b58547dc","ぽん":"29c23c234c","ま":"400805e5a9","まばたき":"3b4614b6e4","まんが":"43366399bc","み":"1c5425dae8","みずをのむ":"cd74a2ef4e","みっか":"94fae99f7c","みてる":"a71e045ca8","みみ":"ff4b349265","みゃ":"0eb0633f6c","みゅ":"5bd384349a","みょ":"6617e33d95","みんな":"a5686da371","む":"50029791cb","むいか":"6cd7fb8672","め":"634540f05d","めがね":"5254014950","めん":"99d0596a0a","も":"3c6945772d","もく":"956df898b3","もくようび":"561867c6f7","もん":"6e29b4747f","や":"bdab1b1739","やま":"5abad1d33b","ゆ":"44567171f3","ゆき":"fa6dfc8e60","ゆびわ":"54349157ad","ゆめ":"3b4b5bff3e","よ":"6f46f7d4a2","ようか":"fd475f5913","よっか":"9513786f29","よる":"fdf618195b","よん":"ceb4a54e2d","よんじゅう":"fcf78769cd","よんじゅういち":"1d89371f69","よんじゅうきゅう":"a07e033253","よんじゅうご":"b109a5964f","よんじゅうさん":"308f7971d7","よんじゅうなな":"6e97e2f4db","よんじゅうに":"2af5e34fa9","よんじゅうはち":"5c0148db3c","よんじゅうよん":"2b562afc2b","よんじゅうろく":"2dad3940e1","ら":"ba7526a5c0","り":"71d1c63e50","りゃ":"f58558332c","りゅ":"73c41f0e48","りょ":"1ab62bb6d7","る":"ffab9d02a3","れ":"df82f999c7","ろ":"eb766006ab","ろく":"ea67c234af","ろくがつ":"a90e3dd14b","ろくじゅう":"02a136c096","ろくじゅういち":"aa472a574c","ろくじゅうきゅう":"1abca070f2","ろくじゅうご":"4164a99535","ろくじゅうさん":"80055f4707","ろくじゅうなな":"44af8bc404","ろくじゅうに":"6600c8acc8","ろくじゅうはち":"14a96e0c0f","ろくじゅうよん":"f5c2180ae6","ろくじゅうろく":"8a3ab4adb5","わ":"dedb707d83","わたし":"b8020da03a","わたしはせんせいです":"1b409b8ed4","を":"eba95ba0c6","ん":"48a866bfda","ア":"1b4c4cc65f","アップル":"9a43774ad5","イ":"b284de6134","ウ":"86686c3113","ウェーブ":"ba0b8e1e75","エ":"3707bab0c4","オ":"06716d34cc","カ":"00ed9f08e2","カフェイン":"b495ffc6a4","ガ":"2cf8934dec","キ":"408ae436f0","キャ":"b051252d61","キュ":"767fe200f3","キョ":"97de23410f","ギ":"5bbbbf8a5a","ギャ":"200e0575fb","ギュ":"4af7d2dbff","ギョ":"d1b4351db0","ク":"15901a60a3","グ":"65429ee5e7","ケ":"b50e4b46f6","ゲ":"df715d6e09","コ":"202a6b25e7","コーヒー":"cab9ec7ba2","ゴ":"f684fe6c10","サ":"bf2cbaccbc","サッカー":"5c7866a750","ザ":"bdf380ec22","シ":"1afad77037","シャ":"b754a5ae0d","シュ":"1583ea07ca","ショ":"0adbf31395","ジ":"fcd474ce77","ジャ":"d27a2c8d5a","ジュ":"d689cdfde2","ジョ":"76ed0c2287","ス":"4df8398708","スーパー":"39c9d3da59","ズ":"3c1a103b5b","セ":"825cec98c4","ゼ":"56c35c3712","ゼロ":"d3a4ab7b3e","ソ":"7394858d1c","ゾ":"7797100cc0","タ":"056cfad24e","タピオカミルクティー":"d36afadf3d","ダ":"919e596fb5","チ":"7e62c71ff6","チャ":"8e1841b64e","チャーハン":"e8306f6cf4","チュ":"7069a936e8","チューリップ":"2d28a6e267","チョ":"012bdc51d4","ヂ":"71ece90ea7","ツ":"ee5fe18a7c","ツォンユーピン":"dba7e1ca1e","ヅ":"b39cf6bd85","テ":"8996011e57","デ":"5dc5d5b8ab","デパート":"ba46c84a57","ト":"d729bd2b27","トイレットペーパー":"f9d38afbbb","ド":"a9a84e4c18","ナ":"8f67916a92","ニ":"d8a8e4205a","ニャ":"1dc73d614c","ニュ":"d3b3fc36df","ニューヨーク":"ae4521e868","ニョ":"7cd8a1e2e9","ヌ":"065ebce83a","ネ":"edc16abe75","ノ":"6c807d0ae2","ハ":"35104655d4","バ":"2768d02f90","パ":"d4c65564c4","パパ":"cbf0cb2ae6","ヒ":"9da359d519","ヒャ":"248349b752","ヒュ":"deb524a5b5","ヒョ":"c7eb35e4d1","ビ":"d5725b2f8d","ビャ":"5a4cf9bffb","ビュ":"4298693372","ビョ":"994a6ef5bd","ピ":"2083aa096d","ピャ":"5348b4d2b5","ピュ":"b658c8b0f3","ピョ":"6d394d8c8a","ピンポン":"34d0c78595","フ":"c2fa87c3dd","ファ":"8984ffe405","ファーストフード":"7b3793bd67","フォーク":"664380bd2d","フューチャー":"2dfadda585","ブ":"c11cd8dd45","プ":"a3b8f9e126","ヘ":"5cf428be44","ベ":"e24283733b","ペ":"8a80210851","ホ":"41a11f66f5","ボ":"c6be80a62e","ボディーソープ":"cf2cf09446","ポ":"23239011ca","マ":"55d42f593c","マッサージチェアー":"c4336c9038","ミ":"651d85849d","ミネラルウォーター":"7d39220f43","ミャ":"9fe6e9cb49","ミュ":"79997b44c0","ミョ":"8c8c6e6803","ム":"c6abfe2635","メ":"cfc3325ef0","モ":"577210255a","モーツァルト":"d06888e3c0","ヤ":"8e621f06c4","ユ":"ea633878f2","ヨ":"da6c6a6baf","ラ":"d5f1ca173f","リ":"56cb721117","リャ":"35e4b64905","リュ":"32cba6c979","リョ":"4ec97d4fbf","ル":"1d672f91e3","レ":"00859a61c0","ロ":"4c1fe526f3","ワ":"a2fbf25469","ヲ":"b40c5f345c","ン":"6ad7ee833a","見ている":"0675cc1ce8","見てる":"100f48668b"}, NOVOICE=false, KEY="uta_voice2";
+var BASES={voicevox:"audio/vv/",kokoro:"audio/"}, VVMISS={"フューチャー":1};
+var mode="voicevox";
+try{ var sv=localStorage.getItem(KEY); if(sv==="browser"||sv==="kokoro"||sv==="voicevox") mode=sv; }catch(e){}
+
+/* ── 沒有內建語音的瀏覽器：補一個空殼，讓錄音照樣能播 ── */
+var native=("speechSynthesis" in window)&&!!window.speechSynthesis;
+if(!native){
+  window.SpeechSynthesisUtterance=window.SpeechSynthesisUtterance||function(t){this.text=t;this.lang="";this.rate=1;};
+  window.speechSynthesis={speaking:false,getVoices:function(){return []},speak:function(u){setTimeout(function(){u.onend&&u.onend({})},0)},
+    cancel:function(){},pause:function(){},resume:function(){},addEventListener:function(){},onvoiceschanged:null};
+}
+var ss=window.speechSynthesis;
+var real={speak:ss.speak.bind(ss),cancel:ss.cancel.bind(ss),pause:ss.pause.bind(ss),resume:ss.resume.bind(ss)};
+var spkDesc=null;
+try{ spkDesc=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(ss),"speaking"); }catch(e){}
+
+var audio=new Audio(); audio.preload="auto";
+var playing=false, curU=null, queue=[], rate=1, unlocked=false;
+var SILENT="data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//OEwAAAAAAAAAAAAEluZm8AAAAPAAAABQAAAqAAbW1tbW1tbW1tbW1tbW1tbW1tbZKSkpKSkpKSkpKSkpKSkpKSkpKStra2tra2tra2tra2tra2tra2trbb29vb29vb29vb29vb29vb29vb2///////////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQEUAAAAAAAAAKgvT9A1gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//NExAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExFMAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKYAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
+
+function norm(t){ return String(t==null?"":t).replace(/[\s　]+/g," ").trim(); }
+function filesFor(t){
+  t=norm(t); if(!t) return null;
+  function src(p){ return ((mode==="voicevox"&&VVMISS[p])?BASES.kokoro:BASES[mode])+MAP[p]+".mp3"; }
+  if(MAP[t]) return [src(t)];
+  var parts=t.split(" ");
+  if(parts.length>1&&parts.every(function(p){return MAP[p]})) return parts.map(src);
+  return null;
+}
+function finish(){
+  var u=curU; playing=false; curU=null; queue=[];
+  if(u&&typeof u.onend==="function"){ try{u.onend({type:"end"})}catch(e){} }
+}
+function fallback(){
+  var u=curU; playing=false; curU=null; queue=[];
+  if(u){ if(native) real.speak(u); else if(typeof u.onend==="function") setTimeout(function(){u.onend({})},0); }
+}
+function next(){
+  if(!playing) return;
+  if(!queue.length){ finish(); return; }
+  audio.src=queue.shift();
+  try{ audio.playbackRate=rate; audio.defaultPlaybackRate=rate; }catch(e){}
+  var pr=audio.play();
+  if(pr&&pr.catch) pr.catch(function(){ if(playing) fallback(); });
+}
+audio.addEventListener("ended",function(){ if(playing) setTimeout(next,110); });
+audio.addEventListener("error",function(){ if(playing&&audio.src.indexOf("data:")!==0) fallback(); });
+function stopAudio(){ playing=false; curU=null; queue=[]; try{audio.pause()}catch(e){} }
+
+ss.speak=function(u){
+  var lang=String(u&&u.lang||"").toLowerCase();
+  var f=(!NOVOICE&&mode!=="browser"&&(!lang||lang.indexOf("ja")===0))?filesFor(u.text):null;
+  if(!f) return real.speak(u);
+  stopAudio(); if(native){ try{real.cancel()}catch(e){} }
+  curU=u; queue=f.slice(); playing=true;
+  rate=Math.max(.5,Math.min(1.5,(Number(u.rate)||1)/0.9));
+  if(typeof u.onstart==="function"){ try{u.onstart({})}catch(e){} }
+  next();
+};
+ss.cancel=function(){ stopAudio(); real.cancel(); };
+ss.pause=function(){ if(playing) return; real.pause(); };
+ss.resume=function(){ if(playing) return; real.resume(); };
+try{
+  Object.defineProperty(ss,"speaking",{configurable:true,get:function(){
+    if(playing) return true;
+    try{ return spkDesc&&spkDesc.get?spkDesc.get.call(ss):false; }catch(e){ return false; }
+  }});
+}catch(e){}
+
+/* iPhone：第一次觸碰時解鎖音訊，之後連續播放才不會被擋 */
+function unlock(){
+  if(unlocked) return; unlocked=true;
+  if(playing) return;
+  audio.src=SILENT; var pr=audio.play(); if(pr&&pr.catch) pr.catch(function(){});
+}
+document.addEventListener("pointerdown",unlock,{capture:true,once:true});
+document.addEventListener("touchend",unlock,{capture:true,once:true});
+
+/* ── 工具列 ── */
+function setMode(m){
+  mode=m; try{localStorage.setItem(KEY,m)}catch(e){}
+  ss.cancel();
+  document.querySelectorAll(".uv-seg button").forEach(function(b){ b.setAttribute("aria-pressed",b.dataset.mode===m?"true":"false"); });
+  var tip=document.getElementById("uv-tip");
+  if(tip) tip.textContent=m==="voicevox"?"日文錄音：VOICEVOX:四国めたん。沒有錄到的句子會自動改用瀏覽器語音。":
+    m==="kokoro"?"日文錄音：Kokoro AI。沒有錄到的句子會自動改用瀏覽器語音。":"日文用這台裝置內建的語音播放。";
+}
+function bar(){
+  if(document.getElementById("uv-bar")) return;
+  var st=document.createElement("style");
+  st.textContent=
+  ".uv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;max-width:900px;margin:10px auto 0;padding:0;font-family:inherit}"+
+  ".uv-bar .uv-lab{font-size:.8rem;color:#6E675C;margin-right:-2px}"+
+  ".uv-seg{display:inline-flex;border:1px solid #E4DBCB;border-radius:999px;background:#FFFDF8;padding:2px}"+
+  ".uv-seg button,.uv-ref{font:inherit;font-size:.8rem;border:0;background:transparent;color:#2A2723;padding:5px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}"+
+  ".uv-seg button[aria-pressed=true]{background:var(--c,var(--ai,#2E4A6B));color:#fff;font-weight:700}"+
+  ".uv-ref{border:1px solid #E4DBCB;background:#FFFDF8}"+
+  ".uv-ref:hover,.uv-seg button:hover{outline:1px solid var(--c,var(--ai,#2E4A6B))}"+
+  ".uv-seg button:focus-visible,.uv-ref:focus-visible{outline:2px solid var(--c,var(--ai,#2E4A6B));outline-offset:1px}"+
+  ".uv-tip{flex-basis:100%;text-align:right;font-size:.72rem;color:#6E675C;margin-top:-4px}"+
+  "body>.uv-bar{padding:0 16px}"+
+  "@media(max-width:520px){.uv-bar .uv-lab{display:none}.uv-seg button,.uv-ref{padding:5px 10px}.uv-tip{text-align:right}}";
+  document.head.appendChild(st);
+  var b=document.createElement("div"); b.className="uv-bar"; b.id="uv-bar";
+  b.innerHTML=(NOVOICE?"":
+    '<span class="uv-lab">日文語音</span><span class="uv-seg" role="group" aria-label="日文語音來源">'+
+    '<button type="button" data-mode="voicevox" aria-pressed="false">VOICEVOX</button>'+
+    '<button type="button" data-mode="kokoro" aria-pressed="false">Kokoro AI</button>'+
+    '<button type="button" data-mode="browser" aria-pressed="false">瀏覽器</button></span>')+
+    '<button type="button" class="uv-ref" id="uv-ref" title="重新載入這一頁">⟳ 重新整理</button>'+
+    (NOVOICE?"":'<span class="uv-tip" id="uv-tip"></span>');
+  var hd=document.querySelector("header");
+  if(hd&&hd.parentNode) hd.parentNode.insertBefore(b,hd.nextSibling); else document.body.insertBefore(b,document.body.firstChild);
+  b.querySelectorAll(".uv-seg button").forEach(function(x){ x.addEventListener("click",function(){ setMode(x.dataset.mode); }); });
+  document.getElementById("uv-ref").addEventListener("click",function(){ try{ss.cancel()}catch(e){} location.reload(); });
+  if(!NOVOICE) setMode(mode);
+}
+if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",bar); else bar();
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>きらきら星 互動學習單</title>
 <style>
@@ -323,7 +448,7 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:22px 0 6px;
   <a class="prev" href="kana-gojuon.html"><small>← 上一站</small><b>基礎篇 五十音</b></a>
   <a class="next" href="ep2-atama-kata-hiza-pon.html"><small>下一站 →</small><b>EP2 頭・肩・膝ぽん</b></a>
 </div>
-<footer class="jp">唱歌學日文 第 1 集 互動學習單 · build 2026-10-01</footer>
+<footer class="jp">唱歌學日文 第 1 集 互動學習單 · build 2026-12-09</footer>
 </div>
 
 <script>

@@ -2,6 +2,131 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<script>
+/* 語音切換（VOICEVOX／Kokoro AI 錄音／瀏覽器語音）＋重新整理鍵 — 唱歌學日文系列共用 */
+(function(){
+"use strict";
+var MAP={}, NOVOICE=true, KEY="uta_voice2";
+var BASES={voicevox:"audio/vv/",kokoro:"audio/"}, VVMISS={"フューチャー":1};
+var mode="voicevox";
+try{ var sv=localStorage.getItem(KEY); if(sv==="browser"||sv==="kokoro"||sv==="voicevox") mode=sv; }catch(e){}
+
+/* ── 沒有內建語音的瀏覽器：補一個空殼，讓錄音照樣能播 ── */
+var native=("speechSynthesis" in window)&&!!window.speechSynthesis;
+if(!native){
+  window.SpeechSynthesisUtterance=window.SpeechSynthesisUtterance||function(t){this.text=t;this.lang="";this.rate=1;};
+  window.speechSynthesis={speaking:false,getVoices:function(){return []},speak:function(u){setTimeout(function(){u.onend&&u.onend({})},0)},
+    cancel:function(){},pause:function(){},resume:function(){},addEventListener:function(){},onvoiceschanged:null};
+}
+var ss=window.speechSynthesis;
+var real={speak:ss.speak.bind(ss),cancel:ss.cancel.bind(ss),pause:ss.pause.bind(ss),resume:ss.resume.bind(ss)};
+var spkDesc=null;
+try{ spkDesc=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(ss),"speaking"); }catch(e){}
+
+var audio=new Audio(); audio.preload="auto";
+var playing=false, curU=null, queue=[], rate=1, unlocked=false;
+var SILENT="data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//OEwAAAAAAAAAAAAEluZm8AAAAPAAAABQAAAqAAbW1tbW1tbW1tbW1tbW1tbW1tbZKSkpKSkpKSkpKSkpKSkpKSkpKStra2tra2tra2tra2tra2tra2trbb29vb29vb29vb29vb29vb29vb2///////////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQEUAAAAAAAAAKgvT9A1gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//NExAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExFMAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKYAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
+
+function norm(t){ return String(t==null?"":t).replace(/[\s　]+/g," ").trim(); }
+function filesFor(t){
+  t=norm(t); if(!t) return null;
+  function src(p){ return ((mode==="voicevox"&&VVMISS[p])?BASES.kokoro:BASES[mode])+MAP[p]+".mp3"; }
+  if(MAP[t]) return [src(t)];
+  var parts=t.split(" ");
+  if(parts.length>1&&parts.every(function(p){return MAP[p]})) return parts.map(src);
+  return null;
+}
+function finish(){
+  var u=curU; playing=false; curU=null; queue=[];
+  if(u&&typeof u.onend==="function"){ try{u.onend({type:"end"})}catch(e){} }
+}
+function fallback(){
+  var u=curU; playing=false; curU=null; queue=[];
+  if(u){ if(native) real.speak(u); else if(typeof u.onend==="function") setTimeout(function(){u.onend({})},0); }
+}
+function next(){
+  if(!playing) return;
+  if(!queue.length){ finish(); return; }
+  audio.src=queue.shift();
+  try{ audio.playbackRate=rate; audio.defaultPlaybackRate=rate; }catch(e){}
+  var pr=audio.play();
+  if(pr&&pr.catch) pr.catch(function(){ if(playing) fallback(); });
+}
+audio.addEventListener("ended",function(){ if(playing) setTimeout(next,110); });
+audio.addEventListener("error",function(){ if(playing&&audio.src.indexOf("data:")!==0) fallback(); });
+function stopAudio(){ playing=false; curU=null; queue=[]; try{audio.pause()}catch(e){} }
+
+ss.speak=function(u){
+  var lang=String(u&&u.lang||"").toLowerCase();
+  var f=(!NOVOICE&&mode!=="browser"&&(!lang||lang.indexOf("ja")===0))?filesFor(u.text):null;
+  if(!f) return real.speak(u);
+  stopAudio(); if(native){ try{real.cancel()}catch(e){} }
+  curU=u; queue=f.slice(); playing=true;
+  rate=Math.max(.5,Math.min(1.5,(Number(u.rate)||1)/0.9));
+  if(typeof u.onstart==="function"){ try{u.onstart({})}catch(e){} }
+  next();
+};
+ss.cancel=function(){ stopAudio(); real.cancel(); };
+ss.pause=function(){ if(playing) return; real.pause(); };
+ss.resume=function(){ if(playing) return; real.resume(); };
+try{
+  Object.defineProperty(ss,"speaking",{configurable:true,get:function(){
+    if(playing) return true;
+    try{ return spkDesc&&spkDesc.get?spkDesc.get.call(ss):false; }catch(e){ return false; }
+  }});
+}catch(e){}
+
+/* iPhone：第一次觸碰時解鎖音訊，之後連續播放才不會被擋 */
+function unlock(){
+  if(unlocked) return; unlocked=true;
+  if(playing) return;
+  audio.src=SILENT; var pr=audio.play(); if(pr&&pr.catch) pr.catch(function(){});
+}
+document.addEventListener("pointerdown",unlock,{capture:true,once:true});
+document.addEventListener("touchend",unlock,{capture:true,once:true});
+
+/* ── 工具列 ── */
+function setMode(m){
+  mode=m; try{localStorage.setItem(KEY,m)}catch(e){}
+  ss.cancel();
+  document.querySelectorAll(".uv-seg button").forEach(function(b){ b.setAttribute("aria-pressed",b.dataset.mode===m?"true":"false"); });
+  var tip=document.getElementById("uv-tip");
+  if(tip) tip.textContent=m==="voicevox"?"日文錄音：VOICEVOX:四国めたん。沒有錄到的句子會自動改用瀏覽器語音。":
+    m==="kokoro"?"日文錄音：Kokoro AI。沒有錄到的句子會自動改用瀏覽器語音。":"日文用這台裝置內建的語音播放。";
+}
+function bar(){
+  if(document.getElementById("uv-bar")) return;
+  var st=document.createElement("style");
+  st.textContent=
+  ".uv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;max-width:900px;margin:10px auto 0;padding:0;font-family:inherit}"+
+  ".uv-bar .uv-lab{font-size:.8rem;color:#6E675C;margin-right:-2px}"+
+  ".uv-seg{display:inline-flex;border:1px solid #E4DBCB;border-radius:999px;background:#FFFDF8;padding:2px}"+
+  ".uv-seg button,.uv-ref{font:inherit;font-size:.8rem;border:0;background:transparent;color:#2A2723;padding:5px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}"+
+  ".uv-seg button[aria-pressed=true]{background:var(--c,var(--ai,#2E4A6B));color:#fff;font-weight:700}"+
+  ".uv-ref{border:1px solid #E4DBCB;background:#FFFDF8}"+
+  ".uv-ref:hover,.uv-seg button:hover{outline:1px solid var(--c,var(--ai,#2E4A6B))}"+
+  ".uv-seg button:focus-visible,.uv-ref:focus-visible{outline:2px solid var(--c,var(--ai,#2E4A6B));outline-offset:1px}"+
+  ".uv-tip{flex-basis:100%;text-align:right;font-size:.72rem;color:#6E675C;margin-top:-4px}"+
+  "body>.uv-bar{padding:0 16px}"+
+  "@media(max-width:520px){.uv-bar .uv-lab{display:none}.uv-seg button,.uv-ref{padding:5px 10px}.uv-tip{text-align:right}}";
+  document.head.appendChild(st);
+  var b=document.createElement("div"); b.className="uv-bar"; b.id="uv-bar";
+  b.innerHTML=(NOVOICE?"":
+    '<span class="uv-lab">日文語音</span><span class="uv-seg" role="group" aria-label="日文語音來源">'+
+    '<button type="button" data-mode="voicevox" aria-pressed="false">VOICEVOX</button>'+
+    '<button type="button" data-mode="kokoro" aria-pressed="false">Kokoro AI</button>'+
+    '<button type="button" data-mode="browser" aria-pressed="false">瀏覽器</button></span>')+
+    '<button type="button" class="uv-ref" id="uv-ref" title="重新載入這一頁">⟳ 重新整理</button>'+
+    (NOVOICE?"":'<span class="uv-tip" id="uv-tip"></span>');
+  var hd=document.querySelector("header");
+  if(hd&&hd.parentNode) hd.parentNode.insertBefore(b,hd.nextSibling); else document.body.insertBefore(b,document.body.firstChild);
+  b.querySelectorAll(".uv-seg button").forEach(function(x){ x.addEventListener("click",function(){ setMode(x.dataset.mode); }); });
+  document.getElementById("uv-ref").addEventListener("click",function(){ try{ss.cancel()}catch(e){} location.reload(); });
+  if(!NOVOICE) setMode(mode);
+}
+if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",bar); else bar();
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>唱歌學日文 · 系列總覽</title>
 <style>
@@ -368,14 +493,14 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
 <section aria-labelledby="h-use">
   <div class="sh"><span class="no">陸</span><h2 id="h-use">使用說明</h2><small>NOTES</small></div>
   <div class="notes">
-    <div class="nt"><h3>發音</h3><p>使用瀏覽器內建日語語音，建議 Chrome 或 Edge。iPhone 若沒有聲音，請到「設定 → 輔助使用 → 朗讀內容 → 聲音」下載日語語音。</p></div>
+    <div class="nt"><h3>發音</h3><p>預設播放 <b>VOICEVOX 錄音</b>（VOICEVOX:四国めたん），每台裝置聽到的都一樣。可在每頁上方切換成「Kokoro AI」錄音或「瀏覽器」語音；沒有錄到的句子（例如自己輸入的句子、七曜輪的中文講解）會自動用瀏覽器語音。iPhone 若瀏覽器語音沒有聲音，請到「設定 → 輔助使用 → 朗讀內容 → 聲音」下載日語語音。</p></div>
     <div class="nt"><h3>錄音</h3><p>第一次使用會詢問麥克風權限，按「允許」。錄音只留在當下的分頁，需要保存請按下載。</p></div>
     <div class="nt"><h3>紀錄</h3><p>筆記與打卡天數存在這台裝置的瀏覽器，換手機或電腦不會同步，清除瀏覽資料也會消失。</p></div>
     <div class="nt"><h3>影片</h3><p>若某些 App 內無法內嵌播放，頁面會自動改成「在 YouTube 開啟」的按鈕。</p></div>
   </div>
 </section>
 
-<footer class="jp">唱歌學日文 系列總覽 · 基礎篇＋五集＋延伸學習 · build 2026-10-01b</footer>
+<footer class="jp">唱歌學日文 系列總覽 · 基礎篇＋五集＋延伸學習 · build 2026-12-09</footer>
 </div>
 
 <!-- 影片視窗 -->
