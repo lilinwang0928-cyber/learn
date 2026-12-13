@@ -695,5 +695,11 @@ window.__sayJa=function(t){
 
 })();
 </script>
+<script>/* 由網址 #分頁 直接開啟對應分頁（總覽頁主線色塊使用） */
+(function(){function h(){var id=decodeURIComponent(location.hash.slice(1));if(!/^[\w-]+$/.test(id))return;
+var b=document.querySelector('[data-target="'+id+'"],[data-go="'+id+'"]');if(!b)return;b.click();
+setTimeout(function(){var n=b.closest("nav,[role=tablist]")||b;n.scrollIntoView({block:"start",behavior:"smooth"})},80)}
+window.addEventListener("hashchange",h);if(document.readyState==="complete")h();else window.addEventListener("load",h)})();
+</script>
 </body>
 </html>

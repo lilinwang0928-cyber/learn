@@ -233,6 +233,10 @@ section{padding:34px 0 6px}
 .thread p{margin:0;font-size:.88rem;color:var(--usuzumi)}
 .thread .dots{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .dot{font-size:.72rem;color:#fff;border-radius:999px;padding:1px 9px;background:var(--c)}
+a.dot{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;padding:4px 12px;text-decoration:none;min-height:30px;transition:transform .15s,box-shadow .15s}
+a.dot b{font-weight:700}a.dot i{font-style:normal;opacity:.75;transition:transform .15s}
+a.dot:hover,a.dot:focus-visible{transform:translateY(-2px);box-shadow:0 4px 10px rgba(0,0,0,.18)}a.dot:hover i{transform:translateX(3px)}
+a.dot:focus-visible{outline:2px solid var(--c);outline-offset:2px}
 @media(max-width:600px){.thread{grid-template-columns:1fr}.thread .dots{grid-column:1}}
 
 /* ── 課堂配方：比例時間軸 ── */
@@ -433,27 +437,27 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
 <!-- ③ 主線 -->
 <section aria-labelledby="h-th">
   <div class="sh"><span class="no">参</span><h2 id="h-th">貫穿全系列的四條主線</h2><small>THREADS</small></div>
-  <p class="intro">各集看似獨立，其實反覆練同幾件事。教學時點出這四條線，學生會發現前面學的東西一直在被用到。</p>
+  <p class="intro">各集看似獨立，其實反覆練同幾件事。教學時點出這四條線，學生會發現前面學的東西一直在被用到。<b>點下面的色塊，可以直接跳到該集對應的分頁。</b></p>
   <div class="threads">
     <div class="thread">
       <h3>拍（モーラ）</h3>
       <p>一個假名一拍，ん、長音、促音也各佔一拍。全系列的節拍器與逐字朗讀都在練這件事。</p>
-      <div class="dots"><span class="dot" style="--c:var(--c-1)">EP1</span><span class="dot" style="--c:var(--c-2)">EP2</span><span class="dot" style="--c:var(--c-3)">EP3</span><span class="dot" style="--c:var(--c-4)">EP4</span><span class="dot" style="--c:var(--c-5)">EP5</span></div>
+      <div class="dots"><a class="dot" href="ep1-kirakira.html#t2" style="--c:var(--c-1)" title="開啟 EP1 ② 假名與拍"><b>EP1</b> ② 假名與拍 <i>→</i></a><a class="dot" href="ep2-atama-kata-hiza-pon.html#t3" style="--c:var(--c-2)" title="開啟 EP2 ③ 節拍跟唱"><b>EP2</b> ③ 節拍跟唱 <i>→</i></a><a class="dot" href="ep3-days-of-month.html#t4" style="--c:var(--c-3)" title="開啟 EP3 ④ 節拍跟唱"><b>EP3</b> ④ 節拍跟唱 <i>→</i></a><a class="dot" href="ep4-days-of-week.html#t4" style="--c:var(--c-4)" title="開啟 EP4 ④ 節拍跟唱"><b>EP4</b> ④ 節拍跟唱 <i>→</i></a><a class="dot" href="ep5-numbers-1-100.html#t4" style="--c:var(--c-5)" title="開啟 EP5 ④ 節拍跟唱"><b>EP5</b> ④ 節拍跟唱 <i>→</i></a></div>
     </div>
     <div class="thread">
       <h3>4・7・9 的兩種唸法</h3>
       <p>數數用 よん・なな・きゅう，日期用 よっか・しち・く。同一個數字、不同場合、不同音，是日語的常態。</p>
-      <div class="dots"><span class="dot" style="--c:var(--c-3)">EP3</span><span class="dot" style="--c:var(--c-5)">EP5</span></div>
+      <div class="dots"><a class="dot" href="ep3-days-of-month.html#t3" style="--c:var(--c-3)" title="開啟 EP3 ③ 規則與陷阱"><b>EP3</b> ③ 規則與陷阱 <i>→</i></a><a class="dot" href="ep5-numbers-1-100.html#t3" style="--c:var(--c-5)" title="開啟 EP5 ③ 1–100 全表"><b>EP5</b> ③ 1–100 全表 <i>→</i></a></div>
     </div>
     <div class="thread">
       <h3>漢字的音讀轉換</h3>
       <p>台灣學生本來就認得漢字。月＝げつ（星期）／がつ（月份）、日＝にち，把「認得字」升級成「唸得出」。</p>
-      <div class="dots"><span class="dot" style="--c:var(--c-3)">EP3</span><span class="dot" style="--c:var(--c-4)">EP4</span></div>
+      <div class="dots"><a class="dot" href="ep3-days-of-month.html#t3" style="--c:var(--c-3)" title="開啟 EP3 ③ 規則與陷阱"><b>EP3</b> ③ 規則與陷阱 <i>→</i></a><a class="dot" href="ep4-days-of-week.html#t3" style="--c:var(--c-4)" title="開啟 EP4 ③ 漢字對照"><b>EP4</b> ③ 漢字對照 <i>→</i></a></div>
     </div>
     <div class="thread">
       <h3>假名字形與筆順</h3>
       <p>描寫板與易混字辨析補上「看得懂卻寫不出」的缺口，歌裡任何認不穩的字都能回基礎篇複習。</p>
-      <div class="dots"><span class="dot" style="--c:var(--c-kana)">基礎</span><span class="dot" style="--c:var(--c-1)">EP1</span><span class="dot" style="--c:var(--c-3)">EP3</span></div>
+      <div class="dots"><a class="dot" href="kana-gojuon.html#t-trace" style="--c:var(--c-kana)" title="開啟 基礎 描寫板"><b>基礎</b> 描寫板 <i>→</i></a><a class="dot" href="ep1-kirakira.html#t2" style="--c:var(--c-1)" title="開啟 EP1 ② 假名與拍"><b>EP1</b> ② 假名與拍 <i>→</i></a><a class="dot" href="ep3-days-of-month.html#t2" style="--c:var(--c-3)" title="開啟 EP3 ② 日曆點讀"><b>EP3</b> ② 日曆點讀 <i>→</i></a></div>
     </div>
   </div>
 </section>
