@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script>
+/* 語音切換（VOICEVOX／Kokoro AI 錄音／瀏覽器語音）＋重新整理鍵 — 唱歌學日文系列共用 */
+(function(){
+"use strict";
+var MAP={}, NOVOICE=true, KEY="uta_voice3";
+var BASES={voicevox:"audio/vv/",kokoro:"audio/"}, VVMISS={"フューチャー":1};
+var mode="browser";
+try{ var sv=localStorage.getItem(KEY); if(sv==="browser"||sv==="kokoro"||sv==="voicevox") mode=sv; }catch(e){}
+
+/* ── 沒有內建語音的瀏覽器：補一個空殼，讓錄音照樣能播 ── */
+var native=("speechSynthesis" in window)&&!!window.speechSynthesis;
+if(!native){
+  window.SpeechSynthesisUtterance=window.SpeechSynthesisUtterance||function(t){this.text=t;this.lang="";this.rate=1;};
+  window.speechSynthesis={speaking:false,getVoices:function(){return []},speak:function(u){setTimeout(function(){u.onend&&u.onend({})},0)},
+    cancel:function(){},pause:function(){},resume:function(){},addEventListener:function(){},onvoiceschanged:null};
+}
+var ss=window.speechSynthesis;
+var real={speak:ss.speak.bind(ss),cancel:ss.cancel.bind(ss),pause:ss.pause.bind(ss),resume:ss.resume.bind(ss)};
+var spkDesc=null;
+try{ spkDesc=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(ss),"speaking"); }catch(e){}
+
+var audio=new Audio(); audio.preload="auto";
+var playing=false, curU=null, queue=[], rate=1, unlocked=false;
+var SILENT="data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//OEwAAAAAAAAAAAAEluZm8AAAAPAAAABQAAAqAAbW1tbW1tbW1tbW1tbW1tbW1tbZKSkpKSkpKSkpKSkpKSkpKSkpKStra2tra2tra2tra2tra2tra2trbb29vb29vb29vb29vb29vb29vb2///////////////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQEUAAAAAAAAAKgvT9A1gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//NExAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExFMAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKYAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
+
+function norm(t){ return String(t==null?"":t).replace(/[\s　]+/g," ").trim(); }
+function filesFor(t){
+  t=norm(t); if(!t) return null;
+  function src(p){ return ((mode==="voicevox"&&VVMISS[p])?BASES.kokoro:BASES[mode])+MAP[p]+".mp3"; }
+  if(MAP[t]) return [src(t)];
+  var parts=t.split(" ");
+  if(parts.length>1&&parts.every(function(p){return MAP[p]})) return parts.map(src);
+  return null;
+}
+function finish(){
+  var u=curU; playing=false; curU=null; queue=[];
+  if(u&&typeof u.onend==="function"){ try{u.onend({type:"end"})}catch(e){} }
+}
+function fallback(){
+  var u=curU; playing=false; curU=null; queue=[];
+  if(u){ if(native) real.speak(u); else if(typeof u.onend==="function") setTimeout(function(){u.onend({})},0); }
+}
+function next(){
+  if(!playing) return;
+  if(!queue.length){ finish(); return; }
+  audio.src=queue.shift();
+  try{ audio.playbackRate=rate; audio.defaultPlaybackRate=rate; }catch(e){}
+  var pr=audio.play();
+  if(pr&&pr.catch) pr.catch(function(){ if(playing) fallback(); });
+}
+audio.addEventListener("ended",function(){ if(playing) setTimeout(next,110); });
+audio.addEventListener("error",function(){ if(playing&&audio.src.indexOf("data:")!==0) fallback(); });
+function stopAudio(){ playing=false; curU=null; queue=[]; try{audio.pause()}catch(e){} }
+
+ss.speak=function(u){
+  var lang=String(u&&u.lang||"").toLowerCase();
+  var f=(!NOVOICE&&mode!=="browser"&&(!lang||lang.indexOf("ja")===0))?filesFor(u.text):null;
+  if(!f) return real.speak(u);
+  stopAudio(); if(native){ try{real.cancel()}catch(e){} }
+  curU=u; queue=f.slice(); playing=true;
+  rate=Math.max(.5,Math.min(1.5,(Number(u.rate)||1)/0.9));
+  if(typeof u.onstart==="function"){ try{u.onstart({})}catch(e){} }
+  next();
+};
+ss.cancel=function(){ stopAudio(); real.cancel(); };
+ss.pause=function(){ if(playing) return; real.pause(); };
+ss.resume=function(){ if(playing) return; real.resume(); };
+try{
+  Object.defineProperty(ss,"speaking",{configurable:true,get:function(){
+    if(playing) return true;
+    try{ return spkDesc&&spkDesc.get?spkDesc.get.call(ss):false; }catch(e){ return false; }
+  }});
+}catch(e){}
+
+/* iPhone：第一次觸碰時解鎖音訊，之後連續播放才不會被擋 */
+function unlock(){
+  if(unlocked) return; unlocked=true;
+  if(playing) return;
+  audio.src=SILENT; var pr=audio.play(); if(pr&&pr.catch) pr.catch(function(){});
+}
+document.addEventListener("pointerdown",unlock,{capture:true,once:true});
+document.addEventListener("touchend",unlock,{capture:true,once:true});
+
+/* ── 工具列 ── */
+function setMode(m){
+  mode=m; try{localStorage.setItem(KEY,m)}catch(e){}
+  ss.cancel();
+  document.querySelectorAll(".uv-seg button").forEach(function(b){ b.setAttribute("aria-pressed",b.dataset.mode===m?"true":"false"); });
+  var tip=document.getElementById("uv-tip");
+  if(tip) tip.textContent=m==="voicevox"?"日文錄音：VOICEVOX:四国めたん。沒有錄到的句子會自動改用瀏覽器語音。":
+    m==="kokoro"?"日文錄音：Kokoro AI。沒有錄到的句子會自動改用瀏覽器語音。":"日文用這台裝置內建的語音播放。";
+}
+function bar(){
+  if(document.getElementById("uv-bar")) return;
+  var st=document.createElement("style");
+  st.textContent=
+  ".uv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;max-width:900px;margin:10px auto 0;padding:0;font-family:inherit}"+
+  ".uv-bar .uv-lab{font-size:.8rem;color:#6E675C;margin-right:-2px}"+
+  ".uv-seg{display:inline-flex;border:1px solid #E4DBCB;border-radius:999px;background:#FFFDF8;padding:2px}"+
+  ".uv-seg button,.uv-ref{font:inherit;font-size:.8rem;border:0;background:transparent;color:#2A2723;padding:5px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}"+
+  ".uv-seg button[aria-pressed=true]{background:var(--c,var(--ai,#2E4A6B));color:#fff;font-weight:700}"+
+  ".uv-ref{border:1px solid #E4DBCB;background:#FFFDF8}"+
+  ".uv-ref:hover,.uv-seg button:hover{outline:1px solid var(--c,var(--ai,#2E4A6B))}"+
+  ".uv-seg button:focus-visible,.uv-ref:focus-visible{outline:2px solid var(--c,var(--ai,#2E4A6B));outline-offset:1px}"+
+  ".uv-tip{flex-basis:100%;text-align:right;font-size:.72rem;color:#6E675C;margin-top:-4px}"+
+  "body>.uv-bar{padding:0 16px}"+
+  "@media(max-width:520px){.uv-bar .uv-lab{display:none}.uv-seg button,.uv-ref{padding:5px 10px}.uv-tip{text-align:right}}";
+  document.head.appendChild(st);
+  var b=document.createElement("div"); b.className="uv-bar"; b.id="uv-bar";
+  b.innerHTML=(NOVOICE?"":
+    '<span class="uv-lab">日文語音</span><span class="uv-seg" role="group" aria-label="日文語音來源">'+
+    '<button type="button" data-mode="voicevox" aria-pressed="false">VOICEVOX</button>'+
+    '<button type="button" data-mode="kokoro" aria-pressed="false">Kokoro AI</button>'+
+    '<button type="button" data-mode="browser" aria-pressed="false">瀏覽器</button></span>')+
+    '<button type="button" class="uv-ref" id="uv-ref" title="重新載入這一頁">⟳ 重新整理</button>'+
+    (NOVOICE?"":'<span class="uv-tip" id="uv-tip"></span>');
+  var hd=document.querySelector("header");
+  if(hd&&hd.parentNode) hd.parentNode.insertBefore(b,hd.nextSibling); else document.body.insertBefore(b,document.body.firstChild);
+  b.querySelectorAll(".uv-seg button").forEach(function(x){ x.addEventListener("click",function(){ setMode(x.dataset.mode); }); });
+  document.getElementById("uv-ref").addEventListener("click",function(){ try{ss.cancel()}catch(e){} location.reload(); });
+  if(!NOVOICE) setMode(mode);
+}
+if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",bar); else bar();
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日語生活學習單 · 唱歌學日文進階篇</title>
+<style>
+
+:root{
+  --bg:#F6F1E6; --paper:#FFFDF8; --sumi:#2A2723; --muted:#6E675C;
+  --rule:#E4DBCB; --pale:#EFE9DC; --shu:#C2412D;
+  --ok:#4F8A5B; --ok-soft:#E8F1E8; --ng:#C2412D; --ng-soft:#F8ECE8;
+  --c:#9C5A2E;--c-d:#7A4321;--c-soft:#F7ECE2;--c2:#2E4A6B;--band:repeating-linear-gradient(45deg,rgba(255,255,255,.06) 0 2px,transparent 2px 14px),linear-gradient(135deg,#8A4B24,#C07A45);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--sumi);
+  font-family:"Hiragino Sans","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  font-size:16px;line-height:1.8;-webkit-text-size-adjust:100%}
+.jp{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP","Songti TC",serif}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px 64px}
+
+/* 頁首色帶 */
+header.epband{position:relative;overflow:hidden;margin:0 -16px;padding:18px 20px 22px;
+  background:var(--band);color:#fff}
+@media(min-width:932px){header.epband{margin:16px 0 0;border-radius:16px}}
+.crumb{display:inline-block;font-size:.78rem;color:rgba(255,255,255,.86);text-decoration:none;letter-spacing:.06em;margin-bottom:12px}
+.crumb:hover{text-decoration:underline;text-underline-offset:3px}
+.hd-main{display:flex;gap:16px;align-items:center;position:relative}
+.seal{flex:0 0 auto;width:60px;height:60px;border-radius:9px;background:var(--shu);color:#FBF3E4;
+  display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.05;
+  font-family:"Hiragino Mincho ProN","Songti TC",serif;font-size:1.05rem;font-weight:700;transform:rotate(-3deg);
+  box-shadow:inset 0 0 0 3px var(--shu),inset 0 0 0 5px rgba(251,243,228,.55),0 2px 6px rgba(0,0,0,.18)}
+.seal b{display:block;font-size:1.5rem}
+.eyebrow{font-size:.7rem;letter-spacing:.3em;font-weight:700;margin:0;opacity:.85}
+header h1{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-weight:700;
+  font-size:clamp(1.2rem,5vw,2.4rem);letter-spacing:.02em;margin:.05em 0;line-height:1.3}
+header h1 span{display:inline-block;opacity:0;animation:rise .45s ease forwards}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+header .sub{margin:0;font-size:.88rem;opacity:.85}
+
+/* 分頁 */
+nav{position:sticky;top:0;z-index:20;background:var(--bg);display:grid;grid-template-columns:repeat(6,1fr);
+  gap:6px;padding:12px 0;margin:0 0 14px;border-bottom:1px solid var(--rule)}
+nav button{font:inherit;font-size:.86rem;padding:8px 4px;border-radius:999px;cursor:pointer;
+  background:var(--paper);color:var(--sumi);border:1px solid var(--rule);transition:.15s;white-space:nowrap}
+nav button:hover{border-color:var(--c)}
+nav button[aria-selected="true"]{background:var(--c);border-color:var(--c);color:#fff;font-weight:700}
+@media(max-width:640px){nav{grid-template-columns:repeat(3,1fr)}nav button{font-size:.82rem;padding:7px 2px}}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--c2);outline-offset:2px}
+
+section[hidden]{display:none}
+.card{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:18px;margin:0 0 16px}
+h2{font-size:1.1rem;margin:0 0 .5em;color:var(--c-d);display:flex;align-items:center;gap:10px}
+h2::before{content:"";width:6px;height:20px;border-radius:3px;background:var(--c);flex:0 0 auto}
+h3{font-size:1rem;margin:1.1em 0 .35em;color:var(--c2)}
+p{margin:.5em 0}
+.note{color:var(--muted);font-size:.85rem}
+.btn{font:inherit;font-size:.88rem;padding:8px 15px;border-radius:10px;cursor:pointer;
+  background:var(--c);color:#fff;border:1px solid var(--c);font-weight:700;margin:4px 6px 4px 0}
+.btn.ghost{background:var(--paper);color:var(--sumi);border-color:var(--rule);font-weight:400}
+.btn.ghost:hover{border-color:var(--c)}
+.btn.orange,.btn.blue,.btn.coral{background:var(--c2);border-color:var(--c2)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.45;cursor:default}
+
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin:.6em 0;background:var(--paper)}
+th,td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--c-soft);color:var(--c-d);white-space:nowrap}
+td.jp{font-size:1.05rem}
+textarea,input[type=text]{width:100%;background:#fff;color:var(--sumi);border:1px solid var(--rule);
+  border-radius:8px;padding:10px;font:inherit;font-size:.95rem}
+textarea{min-height:130px;resize:vertical}
+input[type=range]{width:180px;vertical-align:middle;accent-color:var(--c)}
+
+.embed{position:relative;padding-bottom:56.25%;height:0;border-radius:12px;overflow:hidden;border:1px solid var(--rule);background:#E9E2D2}
+.embed iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.videoCard{display:flex;align-items:center;gap:16px;text-decoration:none;color:inherit;
+  border:1px solid var(--rule);border-radius:12px;padding:16px;margin:10px 0;background:var(--paper)}
+.videoCard:hover{border-color:var(--c)}
+.videoCard .play{flex:none;width:50px;height:50px;border-radius:50%;background:var(--c);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:1.2rem;padding-left:4px}
+.videoCard .vtxt b{display:block}
+.videoCard .vtxt i{font-style:normal;font-size:.82rem;color:var(--muted)}
+
+/* 卡片格 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.vcard{border:1px solid var(--rule);border-radius:12px;padding:14px 10px;background:var(--paper);cursor:pointer;
+  min-height:104px;display:flex;flex-direction:column;justify-content:center;text-align:center;font:inherit;color:inherit;transition:.15s}
+.vcard:hover{border-color:var(--c);transform:translateY(-1px)}
+.vcard .w{font-size:1.3rem;color:var(--c-d);font-weight:700}
+.vcard .r{font-size:.76rem;color:var(--muted)}
+.vcard .m{margin-top:6px;font-size:.9rem;color:var(--c2);display:none}
+.vcard.open .m{display:block}
+
+/* 節拍條 */
+.beatBar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip{padding:8px 12px;border-radius:10px;border:1px solid var(--rule);background:var(--paper);font-size:1rem;transition:.12s;white-space:nowrap}
+.chip.on{background:var(--c);color:#fff;border-color:var(--c);transform:scale(1.1)}
+.lineLabel{font-size:.8rem;color:var(--muted);margin-top:10px}
+
+/* 測驗 */
+.q{border-top:1px solid var(--rule);padding:14px 0}
+.q:first-child{border-top:none}
+.q .stem{font-weight:700;margin-bottom:6px}
+.opt{display:block;width:100%;text-align:left;font:inherit;font-size:.95rem;padding:9px 12px;margin:6px 0;
+  border-radius:8px;border:1px solid var(--rule);background:#fff;color:inherit;cursor:pointer}
+.opt:hover{border-color:var(--c)}
+.opt.right{background:var(--ok-soft);border-color:var(--ok)}
+.opt.wrong{background:var(--ng-soft);border-color:var(--ng)}
+.score{font-size:1.05rem;color:var(--c-d);font-weight:800}
+.review{margin-top:12px}
+.review h3{margin:.4em 0;color:var(--ng)}
+.review ul{margin:0;padding:0;list-style:none;font-size:.9rem}
+.review li{border-left:3px solid var(--ng-soft);padding-left:10px}
+.review li{margin:6px 0}
+.review li span{color:var(--ok);font-weight:700}
+.review .allok{color:var(--ok);font-weight:700}
+
+/* 錄音 */
+.rec{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.reclist{padding-left:1.2em}
+.reclist li{margin:6px 0}
+audio{max-width:100%;vertical-align:middle}
+
+/* 本集目標 */
+.goals{border-left:5px solid var(--c)}
+.goallist{list-style:none;margin:6px 0 0;padding:0}
+.goallist li{margin:4px 0}
+.goallist label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;padding:6px 8px;border-radius:8px}
+.goallist label:hover{background:var(--c-soft)}
+.goallist input{width:20px;height:20px;margin-top:3px;accent-color:var(--ok);flex:0 0 auto}
+.goallist input:checked+span{color:var(--ok);text-decoration:line-through;text-decoration-color:rgba(79,138,91,.5)}
+.goalcount{font-size:.8rem;color:var(--muted)}
+
+/* 今天 */
+.today{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--c-soft);
+  border-radius:12px;padding:10px 12px;margin:0 0 14px}
+.todayOut{font-size:.95rem}
+.todayOut b{color:var(--c-d);font-size:1.1rem}
+.todayOut .jp{font-size:1.15rem;color:var(--c2);font-weight:700;margin-left:4px}
+.todayOut small{display:block;color:var(--muted);font-size:.8rem}
+
+/* 上下集 */
+.epnav{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:26px}
+.epnav a{display:block;text-decoration:none;color:inherit;background:var(--paper);border:1px solid var(--rule);
+  border-radius:12px;padding:12px 14px;transition:.15s}
+.epnav a:hover{border-color:var(--c)}
+.epnav small{display:block;font-size:.72rem;color:var(--muted);letter-spacing:.1em}
+.epnav b{font-size:.95rem}
+.epnav .next{text-align:right}
+footer{text-align:center;font-size:.76rem;color:var(--muted);padding:22px 0 6px;margin-top:22px;border-top:1px solid var(--rule)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+/* ── 本頁專用 ── */
+.seal b{font-size:1.15rem}
+.stats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.stat{font-size:.78rem;background:var(--paper);border:1px solid var(--rule);border-radius:999px;padding:3px 10px;color:var(--muted)}
+.stat b{color:var(--c-d);font-size:.9rem}
+nav{grid-template-columns:repeat(9,1fr)}
+nav button small{display:block;font-size:.62rem;opacity:.75;font-weight:400;letter-spacing:.06em}
+@media(max-width:900px){nav{grid-template-columns:repeat(5,1fr)}}
+@media(max-width:640px){nav{grid-template-columns:repeat(3,1fr)}nav button small{display:none}}
+.grouplab{grid-column:1/-1;display:none}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.chip2{font:inherit;font-size:.82rem;padding:5px 12px;border-radius:999px;border:1px solid var(--rule);background:var(--paper);color:var(--sumi);cursor:pointer}
+.chip2[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:#fff;font-weight:700}
+.chip2.alt[aria-pressed="true"]{background:var(--c2);border-color:var(--c2)}
+.toolrow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 12px;font-size:.86rem}
+.toolrow label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.toolrow input[type=checkbox]{width:18px;height:18px;accent-color:var(--c)}
+.search{flex:1 1 200px;min-width:0;border:1px solid var(--rule);border-radius:999px;padding:8px 14px;font:inherit;font-size:16px;background:#fff}
+.count{font-size:.82rem;color:var(--muted)}
+
+/* 句子卡 */
+.plist{display:grid;gap:10px}
+.pcard{background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:12px 14px 10px;position:relative}
+.pcard.done{border-color:#BFD9C2;background:#FAFDF8}
+.phead{display:flex;justify-content:space-between;align-items:center;font-size:.74rem;color:var(--muted)}
+.pjp{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:1.35rem;font-weight:700;color:var(--sumi);margin:4px 0 0;line-height:1.5}
+.pkana{font-size:.9rem;color:var(--c-d)}
+.prom{font-size:.78rem;color:var(--muted);font-style:italic}
+.pzh{font-size:.95rem;margin-top:2px}
+.hidezh .pzh,.hidezh .lzh{color:transparent;background:var(--pale);border-radius:4px;cursor:pointer}
+.hidezh .show .pzh{color:inherit;background:none}
+.pbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sbtn{font:inherit;font-size:.8rem;padding:6px 12px;border-radius:8px;border:1px solid var(--rule);background:#fff;color:var(--sumi);cursor:pointer;min-height:36px}
+.sbtn:hover{border-color:var(--c)}
+.sbtn.pri{background:var(--c);border-color:var(--c);color:#fff;font-weight:700}
+.sbtn.mark[aria-pressed="true"]{background:var(--ok);border-color:var(--ok);color:#fff}
+.more{display:block;margin:12px auto 0}
+.rec{margin-top:8px;padding:8px 10px;border:1px dashed var(--rule);border-radius:8px;font-size:.82rem;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rec audio{height:34px;max-width:100%}
+
+/* 今日 */
+.todayHead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;align-items:baseline}
+.todayDate{font-size:.9rem;color:var(--muted)}
+.check{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.check li{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;background:var(--paper);border:1px solid var(--rule);font-size:.9rem}
+.check li.ok{border-color:#BFD9C2;color:var(--ok)}
+.check .box{width:22px;height:22px;border-radius:6px;border:2px solid var(--rule);display:flex;align-items:center;justify-content:center;font-weight:800;flex:0 0 auto}
+.check li.ok .box{background:var(--ok);border-color:var(--ok);color:#fff}
+.krow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.kcell{font:inherit;width:66px;height:72px;border-radius:10px;border:1px solid var(--rule);background:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.kcell b{font-family:"Hiragino Mincho ProN","Noto Serif JP",serif;font-size:1.7rem;line-height:1.1}
+.kcell i{font-style:normal;font-size:.7rem;color:var(--muted)}
+.kcell:hover{border-color:var(--c)}
+.wmini{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.wmini button{font:inherit;text-align:left;border:1px solid var(--rule);background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer}
+.wmini b{display:block;font-size:1.15rem;font-family:"Hiragino Mincho ProN","Noto Serif JP",serif}
+.wmini i{font-style:normal;font-size:.75rem;color:var(--muted)}
+.sec2{margin-top:18px}
+.sec2 h3{margin:0 0 8px}
+
+/* 對話 */
+.dpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-bottom:14px}
+.dpick button{font:inherit;text-align:left;border:1px solid var(--rule);background:#fff;border-radius:10px;padding:10px 12px;cursor:pointer}
+.dpick button[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.dpick b{display:block;font-size:.95rem}
+.dpick i{font-style:normal;font-size:.76rem;color:var(--muted)}
+.dpick .ok{color:var(--ok);font-size:.72rem;font-weight:700}
+.dline{display:grid;grid-template-columns:72px 1fr;gap:10px;padding:10px 0;border-top:1px dashed var(--rule)}
+.dline:first-child{border-top:none}
+.dline .who{font-size:.78rem;font-weight:700;color:var(--c-d);padding-top:6px}
+.dline.r1 .who{color:var(--c2)}
+.dline.now{background:var(--c-soft);border-radius:10px;margin:0 -8px;padding:10px 8px}
+.ljp{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:1.15rem;font-weight:700;line-height:1.6}
+.lkana{font-size:.82rem;color:var(--c-d)}
+.lzh{font-size:.9rem}
+.hl{background:#F7DDE3;color:#8B2B45;border-radius:4px;padding:0 2px;cursor:pointer;border:0;font:inherit}
+.hl:hover{background:#F0C6D1}
+.masked .ljp,.masked .lkana{color:transparent;background:var(--pale);border-radius:4px;user-select:none}
+.masked .hl{background:transparent;color:transparent}
+.yourturn{display:inline-block;font-size:.76rem;font-weight:700;color:#fff;background:var(--c2);border-radius:999px;padding:2px 10px;margin-bottom:4px}
+.role{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;margin:10px 0;background:var(--paper)}
+.tip{position:fixed;z-index:60;left:50%;bottom:22px;transform:translateX(-50%);background:var(--sumi);color:#fff;border-radius:10px;padding:8px 14px;font-size:.9rem;max-width:90vw;opacity:0;transition:opacity .2s;pointer-events:none}
+.tip.on{opacity:1}
+
+/* 測驗 */
+.qcard{background:var(--paper);border:1px solid var(--rule);border-radius:12px;padding:14px;margin-bottom:10px}
+.qcard .q{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.qnum{font-size:.74rem;color:var(--muted)}
+.qopts{display:grid;gap:6px;margin-top:10px}
+.qopt{font:inherit;text-align:left;padding:9px 12px;border-radius:8px;border:1px solid var(--rule);background:#fff;cursor:pointer;font-family:"Hiragino Mincho ProN","Noto Serif JP",serif;font-size:1.05rem}
+.qopt.right{background:var(--ok-soft);border-color:var(--ok)}
+.qopt.wrong{background:var(--ng-soft);border-color:var(--ng)}
+.qnote{margin-top:8px;font-size:.86rem;color:var(--c-d);display:none}
+.qcard.answered .qnote{display:block}
+
+/* 換個字說 */
+.swapbox{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:16px;text-align:center}
+.swapjp{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:1.7rem;font-weight:700;line-height:1.5}
+.swapjp mark{background:#F7DDE3;color:#8B2B45;border-radius:4px;padding:0 3px}
+.swapkana{color:var(--c-d)}
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px}
+.wgrid button{font:inherit;border:1px solid var(--rule);background:#fff;border-radius:10px;padding:8px;cursor:pointer}
+.wgrid button[aria-pressed="true"]{background:var(--c);border-color:var(--c);color:#fff}
+.wgrid b{display:block;font-size:1.1rem}
+.wgrid i{font-style:normal;font-size:.72rem;opacity:.8}
+
+/* 單字卡 */
+.flash{background:var(--paper);border:1px solid var(--rule);border-radius:16px;padding:24px 16px;text-align:center;min-height:220px;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.flash .fw{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:3rem;font-weight:700;line-height:1.2}
+.flash .fk{color:var(--c-d)}
+.flash .fz{font-size:1.2rem;min-height:1.6em}
+.fbar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+
+/* 童謠・詩選 */
+.split{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:760px){.split{grid-template-columns:1fr}}
+.ilist{display:grid;gap:6px;max-height:70vh;overflow:auto;padding-right:2px}
+@media(max-width:760px){.ilist{max-height:42vh}}
+.ilist button{font:inherit;text-align:left;border:1px solid var(--rule);background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 8px}
+.ilist button[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.ilist b{font-size:.95rem}
+.ilist i{font-style:normal;font-size:.74rem;color:var(--muted);grid-column:1}
+.ilist .tag{grid-row:1/3;grid-column:2;align-self:center;font-size:.68rem;padding:1px 7px;border-radius:999px;background:var(--pale);color:var(--muted);white-space:nowrap}
+.ilist .tag.ok{background:var(--ok-soft);color:var(--ok)}
+.detail{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:16px;min-width:0}
+.dtitle{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:1.6rem;font-weight:700;margin:0}
+.dmeta{font-size:.82rem;color:var(--muted);margin:2px 0 10px}
+.vline{padding:8px 10px;border-radius:8px;cursor:pointer}
+.vline:hover{background:var(--pale)}
+.vline.now{background:var(--c-soft)}
+.vocab{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.note2{margin-top:12px;font-size:.9rem;border-left:3px solid var(--c);padding:6px 10px;background:var(--c-soft);border-radius:0 8px 8px 0}
+.cr{margin-top:6px;padding:12px;border:1px dashed var(--c);border-radius:10px;font-size:.88rem;background:#FFFBF5}
+.cr a{color:var(--c-d);font-weight:700}
+.empty{color:var(--muted);font-size:.9rem;padding:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="epband">
+  <a class="crumb" href="index.html">← 唱歌學日文・系列總覽</a>
+  <div class="hd-main">
+    <div class="seal" aria-hidden="true">進<b>階</b></div>
+    <div>
+      <p class="eyebrow">唱歌學日文 · 進階篇</p>
+      <h1 class="jp" id="title"></h1>
+      <p class="sub">每日 15 分鐘：生活與旅行 200 句、12 篇對話、單字、童謠與詩</p>
+    </div>
+  </div>
+</header>
+
+<nav id="nav" aria-label="學習單分頁">
+  <button data-target="t-today" aria-selected="true">今日<small>每日</small></button>
+  <button data-target="t-life">生活100<small>句子</small></button>
+  <button data-target="t-travel">旅行100<small>句子</small></button>
+  <button data-target="t-dlg">對話<small>情境</small></button>
+  <button data-target="t-para">換句話說<small>練習</small></button>
+  <button data-target="t-swap">換個字說<small>練習</small></button>
+  <button data-target="t-words">單字<small>練習</small></button>
+  <button data-target="t-songs">童謠<small>欣賞</small></button>
+  <button data-target="t-poems">詩選<small>欣賞</small></button>
+</nav>
+
+<div class="stats" id="stats"></div>
+
+<!-- 今日 -->
+<section id="t-today">
+  <div class="card">
+    <div class="todayHead"><h2>今日學習</h2><span class="todayDate" id="todayDate"></span></div>
+    <p class="note">每天自動換一組：五十音一行＋生活 5 句＋旅行 5 句＋單字 5 個，約 15 分鐘。標記已學後，下方清單會自動打勾。</p>
+    <ul class="check" id="todayCheck"></ul>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">今日五十音：<span id="todayRowName"></span></h3>
+    <p class="note">點假名聽發音。要描紅、聽寫，請到基礎篇練習。</p>
+    <div class="krow" id="todayKana"></div>
+    <a class="btn ghost" href="kana-gojuon.html" style="text-decoration:none;display:inline-block">去基礎篇練寫字 →</a>
+    <button class="btn" id="todayKanaDone" type="button">這一行我會了 ✓</button>
+  </div>
+  <div class="card"><h3 style="margin-top:0">今日生活用語 5 句</h3><div class="plist" id="todayLife"></div></div>
+  <div class="card"><h3 style="margin-top:0">今日旅行用語 5 句</h3><div class="plist" id="todayTravel"></div></div>
+  <div class="card"><h3 style="margin-top:0">今日單字 5 個</h3><p class="note">點單字聽發音並記為已學。</p><div class="wmini" id="todayWords"></div></div>
+  <div class="card">
+    <h3 style="margin-top:0">今天還有時間？加練一項</h3>
+    <div class="pbtns">
+      <button class="sbtn" data-jump="t-dlg">情境對話 →</button>
+      <button class="sbtn" data-jump="t-para">換句話說 →</button>
+      <button class="sbtn" data-jump="t-swap">換個字說 →</button>
+      <button class="sbtn" data-jump="t-songs">童謠 →</button>
+      <button class="sbtn" data-jump="t-poems">詩選 →</button>
+    </div>
+  </div>
+</section>
+
+<!-- 生活 / 旅行 -->
+<section id="t-life" hidden><div class="card"><h2>生活用語 100 句</h2><div data-phr="life"></div></div></section>
+<section id="t-travel" hidden><div class="card"><h2>旅行用語 100 句</h2><div data-phr="travel"></div></div></section>
+
+<!-- 對話 -->
+<section id="t-dlg" hidden>
+  <div class="card">
+    <h2>生活・旅行對話</h2>
+    <div class="chips" id="dKind">
+      <button class="chip2" data-k="life" aria-pressed="true">生活對話</button>
+      <button class="chip2" data-k="travel" aria-pressed="false">旅行對話</button>
+    </div>
+    <div class="dpick" id="dPick"></div>
+    <div id="dView"></div>
+  </div>
+</section>
+
+<!-- 換句話說 -->
+<section id="t-para" hidden>
+  <div class="card">
+    <h2>換句話說</h2>
+    <p class="note">同一句話換個說法。選出和原句意思相同的日文，作答後會用語音說明（中文講解＋日文示範）。<span id="paraScore"></span></p>
+    <div class="toolrow"><button class="sbtn" id="paraReset" type="button">重新作答</button></div>
+    <div id="paraList"></div>
+  </div>
+</section>
+
+<!-- 換個字說 -->
+<section id="t-swap" hidden>
+  <div class="card">
+    <h2>換個字說</h2>
+    <p class="note">同一個句型，換一個字就是新句子。先選句型，再換單字，聽完跟著說。</p>
+    <div class="chips" id="swapTpl"></div>
+    <div class="swapbox">
+      <div class="swapjp" id="swapJp"></div>
+      <div class="swapkana" id="swapKana"></div>
+      <div class="pzh" id="swapZh"></div>
+      <div class="pbtns" style="justify-content:center">
+        <button class="sbtn pri" id="swapPlay" type="button">▶ 播放</button>
+        <button class="sbtn" id="swapSlow" type="button">慢速</button>
+        <button class="sbtn" id="swapExplain" type="button">🔊 聽中文說明</button>
+        <button class="sbtn" id="swapRec" type="button">🎙 錄音跟讀</button>
+      </div>
+      <div id="swapRecBox"></div>
+    </div>
+    <h3>換個字：</h3>
+    <div class="wgrid" id="swapWords"></div>
+  </div>
+</section>
+
+<!-- 單字 -->
+<section id="t-words" hidden>
+  <div class="card">
+    <h2>精選單字 60</h2>
+    <div class="chips" id="wMode">
+      <button class="chip2 alt" data-m="card" aria-pressed="true">單字卡</button>
+      <button class="chip2 alt" data-m="quiz" aria-pressed="false">小測驗</button>
+    </div>
+    <div class="chips" id="wCat"></div>
+    <div id="wView"></div>
+  </div>
+</section>
+
+<!-- 童謠 -->
+<section id="t-songs" hidden>
+  <div class="card">
+    <h2>日語童謠 50 選</h2>
+    <p class="note">點一行歌詞聽那一句；「逐句朗讀」會依序唸並亮起目前那一句。粉紅字是重點單字，點了聽發音、看意思。1929 年以後發表、歌詞仍受著作權保護的歌，只收錄歌名、大意與單字，可用按鈕到 YouTube 聽。</p>
+    <div class="chips" id="sCat"></div>
+    <div class="toolrow"><label><input type="checkbox" id="sUndone">只看未學</label><span class="count" id="sCount"></span></div>
+    <div class="split"><div class="ilist" id="sList"></div><div class="detail" id="sView"></div></div>
+  </div>
+</section>
+
+<!-- 詩選 -->
+<section id="t-poems" hidden>
+  <div class="card">
+    <h2>經典日文詩選 50 則</h2>
+    <p class="note">俳句、短歌、近代詩，附作者、假名讀音、中文翻譯與賞析。1929 年以後發表的作品只收錄賞析與單字。</p>
+    <div class="toolrow"><input class="search" id="pSearch" type="search" placeholder="搜尋詩名、作者、日文或中文" aria-label="搜尋詩選"><label><input type="checkbox" id="pUndone">只看未學</label></div>
+    <div class="chips" id="pForm"></div>
+    <div class="chips" id="pTheme"></div>
+    <div class="split"><div class="ilist" id="pList"></div><div class="detail" id="pView"></div></div>
+  </div>
+</section>
+
+<div class="epnav">
+  <a class="prev" href="ep5-numbers-1-100.html"><small>← 上一站</small><b>EP5 数字の歌</b></a>
+  <a class="next" href="index.html#h-ext"><small>下一站 →</small><b>延伸學習</b></a>
+</div>
+<footer class="jp">唱歌學日文 進階篇 日語生活學習單 · build 2026-12-13</footer>
+</div>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+
+<script>
+var D={"kana":[{"label":"あ行","cells":[{"hira":"あ","kata":"ア","romaji":"a"},{"hira":"い","kata":"イ","romaji":"i"},{"hira":"う","kata":"ウ","romaji":"u"},{"hira":"え","kata":"エ","romaji":"e"},{"hira":"お","kata":"オ","romaji":"o"}]},{"label":"か行","cells":[{"hira":"か","kata":"カ","romaji":"ka"},{"hira":"き","kata":"キ","romaji":"ki"},{"hira":"く","kata":"ク","romaji":"ku"},{"hira":"け","kata":"ケ","romaji":"ke"},{"hira":"こ","kata":"コ","romaji":"ko"}]},{"label":"さ行","cells":[{"hira":"さ","kata":"サ","romaji":"sa"},{"hira":"し","kata":"シ","romaji":"shi"},{"hira":"す","kata":"ス","romaji":"su"},{"hira":"せ","kata":"セ","romaji":"se"},{"hira":"そ","kata":"ソ","romaji":"so"}]},{"label":"た行","cells":[{"hira":"た","kata":"タ","romaji":"ta"},{"hira":"ち","kata":"チ","romaji":"chi"},{"hira":"つ","kata":"ツ","romaji":"tsu"},{"hira":"て","kata":"テ","romaji":"te"},{"hira":"と","kata":"ト","romaji":"to"}]},{"label":"な行","cells":[{"hira":"な","kata":"ナ","romaji":"na"},{"hira":"に","kata":"ニ","romaji":"ni"},{"hira":"ぬ","kata":"ヌ","romaji":"nu"},{"hira":"ね","kata":"ネ","romaji":"ne"},{"hira":"の","kata":"ノ","romaji":"no"}]},{"label":"は行","cells":[{"hira":"は","kata":"ハ","romaji":"ha"},{"hira":"ひ","kata":"ヒ","romaji":"hi"},{"hira":"ふ","kata":"フ","romaji":"fu"},{"hira":"へ","kata":"ヘ","romaji":"he"},{"hira":"ほ","kata":"ホ","romaji":"ho"}]},{"label":"ま行","cells":[{"hira":"ま","kata":"マ","romaji":"ma"},{"hira":"み","kata":"ミ","romaji":"mi"},{"hira":"む","kata":"ム","romaji":"mu"},{"hira":"め","kata":"メ","romaji":"me"},{"hira":"も","kata":"モ","romaji":"mo"}]},{"label":"や行","cells":[{"hira":"や","kata":"ヤ","romaji":"ya"},null,{"hira":"ゆ","kata":"ユ","romaji":"yu"},null,{"hira":"よ","kata":"ヨ","romaji":"yo"}]},{"label":"ら行","cells":[{"hira":"ら","kata":"ラ","romaji":"ra"},{"hira":"り","kata":"リ","romaji":"ri"},{"hira":"る","kata":"ル","romaji":"ru"},{"hira":"れ","kata":"レ","romaji":"re"},{"hira":"ろ","kata":"ロ","romaji":"ro"}]},{"label":"わ行","cells":[{"hira":"わ","kata":"ワ","romaji":"wa"},null,null,null,{"hira":"を","kata":"ヲ","romaji":"o"}]},{"label":"ん","cells":[{"hira":"ん","kata":"ン","romaji":"n"},null,null,null,null]}],"daku":[{"label":"が行","cells":[{"hira":"が","kata":"ガ","romaji":"ga"},{"hira":"ぎ","kata":"ギ","romaji":"gi"},{"hira":"ぐ","kata":"グ","romaji":"gu"},{"hira":"げ","kata":"ゲ","romaji":"ge"},{"hira":"ご","kata":"ゴ","romaji":"go"}]},{"label":"ざ行","cells":[{"hira":"ざ","kata":"ザ","romaji":"za"},{"hira":"じ","kata":"ジ","romaji":"ji"},{"hira":"ず","kata":"ズ","romaji":"zu"},{"hira":"ぜ","kata":"ゼ","romaji":"ze"},{"hira":"ぞ","kata":"ゾ","romaji":"zo"}]},{"label":"だ行","cells":[{"hira":"だ","kata":"ダ","romaji":"da"},{"hira":"ぢ","kata":"ヂ","romaji":"ji"},{"hira":"づ","kata":"ヅ","romaji":"zu"},{"hira":"で","kata":"デ","romaji":"de"},{"hira":"ど","kata":"ド","romaji":"do"}]},{"label":"ば行","cells":[{"hira":"ば","kata":"バ","romaji":"ba"},{"hira":"び","kata":"ビ","romaji":"bi"},{"hira":"ぶ","kata":"ブ","romaji":"bu"},{"hira":"べ","kata":"ベ","romaji":"be"},{"hira":"ぼ","kata":"ボ","romaji":"bo"}]},{"label":"ぱ行","cells":[{"hira":"ぱ","kata":"パ","romaji":"pa"},{"hira":"ぴ","kata":"ピ","romaji":"pi"},{"hira":"ぷ","kata":"プ","romaji":"pu"},{"hira":"ぺ","kata":"ペ","romaji":"pe"},{"hira":"ぽ","kata":"ポ","romaji":"po"}]}],"yoon":[{"hira":"きゃ","kata":"キャ","romaji":"kya"},{"hira":"きゅ","kata":"キュ","romaji":"kyu"},{"hira":"きょ","kata":"キョ","romaji":"kyo"},{"hira":"しゃ","kata":"シャ","romaji":"sha"},{"hira":"しゅ","kata":"シュ","romaji":"shu"},{"hira":"しょ","kata":"ショ","romaji":"sho"},{"hira":"ちゃ","kata":"チャ","romaji":"cha"},{"hira":"ちゅ","kata":"チュ","romaji":"chu"},{"hira":"ちょ","kata":"チョ","romaji":"cho"},{"hira":"にゃ","kata":"ニャ","romaji":"nya"},{"hira":"にゅ","kata":"ニュ","romaji":"nyu"},{"hira":"にょ","kata":"ニョ","romaji":"nyo"},{"hira":"ひゃ","kata":"ヒャ","romaji":"hya"},{"hira":"ひゅ","kata":"ヒュ","romaji":"hyu"},{"hira":"ひょ","kata":"ヒョ","romaji":"hyo"},{"hira":"みゃ","kata":"ミャ","romaji":"mya"},{"hira":"みゅ","kata":"ミュ","romaji":"myu"},{"hira":"みょ","kata":"ミョ","romaji":"myo"},{"hira":"りゃ","kata":"リャ","romaji":"rya"},{"hira":"りゅ","kata":"リュ","romaji":"ryu"},{"hira":"りょ","kata":"リョ","romaji":"ryo"},{"hira":"ぎゃ","kata":"ギャ","romaji":"gya"},{"hira":"ぎゅ","kata":"ギュ","romaji":"gyu"},{"hira":"ぎょ","kata":"ギョ","romaji":"gyo"},{"hira":"じゃ","kata":"ジャ","romaji":"ja"},{"hira":"じゅ","kata":"ジュ","romaji":"ju"},{"hira":"じょ","kata":"ジョ","romaji":"jo"},{"hira":"びゃ","kata":"ビャ","romaji":"bya"},{"hira":"びゅ","kata":"ビュ","romaji":"byu"},{"hira":"びょ","kata":"ビョ","romaji":"byo"},{"hira":"ぴゃ","kata":"ピャ","romaji":"pya"},{"hira":"ぴゅ","kata":"ピュ","romaji":"pyu"},{"hira":"ぴょ","kata":"ピョ","romaji":"pyo"}],"life":[{"jp":"おはようございます。","kana":"おはようございます","romaji":"ohayō gozaimasu","zh":"早安（禮貌說法）","cat":"招呼"},{"jp":"こんにちは。","kana":"こんにちは","romaji":"konnichiwa","zh":"你好／午安","cat":"招呼"},{"jp":"こんばんは。","kana":"こんばんは","romaji":"konbanwa","zh":"晚上好","cat":"招呼"},{"jp":"おやすみなさい。","kana":"おやすみなさい","romaji":"oyasuminasai","zh":"晚安（睡前）","cat":"招呼"},{"jp":"ありがとうございます。","kana":"ありがとうございます","romaji":"arigatō gozaimasu","zh":"謝謝","cat":"招呼"},{"jp":"すみません。","kana":"すみません","romaji":"sumimasen","zh":"不好意思／請問","cat":"招呼"},{"jp":"ごめんなさい。","kana":"ごめんなさい","romaji":"gomennasai","zh":"對不起","cat":"招呼"},{"jp":"はじめまして。","kana":"はじめまして","romaji":"hajimemashite","zh":"初次見面","cat":"招呼"},{"jp":"よろしくお願いします。","kana":"よろしく おねがいします","romaji":"yoroshiku onegaishimasu","zh":"請多指教","cat":"招呼"},{"jp":"お元気ですか。","kana":"おげんきですか","romaji":"ogenki desu ka","zh":"你好嗎？","cat":"招呼"},{"jp":"元気です。","kana":"げんきです","romaji":"genki desu","zh":"我很好","cat":"招呼"},{"jp":"さようなら。","kana":"さようなら","romaji":"sayōnara","zh":"再見","cat":"招呼"},{"jp":"また明日。","kana":"また あした","romaji":"mata ashita","zh":"明天見","cat":"招呼"},{"jp":"いってきます。","kana":"いってきます","romaji":"ittekimasu","zh":"我出門了","cat":"招呼"},{"jp":"いってらっしゃい。","kana":"いってらっしゃい","romaji":"itterasshai","zh":"路上小心","cat":"招呼"},{"jp":"ただいま。","kana":"ただいま","romaji":"tadaima","zh":"我回來了","cat":"招呼"},{"jp":"おかえりなさい。","kana":"おかえりなさい","romaji":"okaerinasai","zh":"歡迎回來","cat":"招呼"},{"jp":"いただきます。","kana":"いただきます","romaji":"itadakimasu","zh":"我開動了","cat":"招呼"},{"jp":"ごちそうさまでした。","kana":"ごちそうさまでした","romaji":"gochisōsama deshita","zh":"謝謝招待（吃完時）","cat":"招呼"},{"jp":"お疲れさまでした。","kana":"おつかれさまでした","romaji":"otsukaresama deshita","zh":"辛苦了","cat":"招呼"},{"jp":"朝六時に起きます。","kana":"あさ ろくじに おきます","romaji":"asa rokuji ni okimasu","zh":"我早上六點起床","cat":"日常作息"},{"jp":"顔を洗います。","kana":"かおを あらいます","romaji":"kao o araimasu","zh":"洗臉","cat":"日常作息"},{"jp":"歯を磨きます。","kana":"はを みがきます","romaji":"ha o migakimasu","zh":"刷牙","cat":"日常作息"},{"jp":"朝ご飯を食べます。","kana":"あさごはんを たべます","romaji":"asagohan o tabemasu","zh":"吃早餐","cat":"日常作息"},{"jp":"コーヒーを飲みます。","kana":"こーひーを のみます","romaji":"kōhī o nomimasu","zh":"喝咖啡","cat":"日常作息"},{"jp":"学校へ行きます。","kana":"がっこうへ いきます","romaji":"gakkō e ikimasu","zh":"去學校","cat":"日常作息"},{"jp":"仕事をします。","kana":"しごとを します","romaji":"shigoto o shimasu","zh":"工作","cat":"日常作息"},{"jp":"昼ご飯を食べます。","kana":"ひるごはんを たべます","romaji":"hirugohan o tabemasu","zh":"吃午餐","cat":"日常作息"},{"jp":"家に帰ります。","kana":"いえに かえります","romaji":"ie ni kaerimasu","zh":"回家","cat":"日常作息"},{"jp":"シャワーを浴びます。","kana":"しゃわーを あびます","romaji":"shawā o abimasu","zh":"洗澡（淋浴）","cat":"日常作息"},{"jp":"テレビを見ます。","kana":"てれびを みます","romaji":"terebi o mimasu","zh":"看電視","cat":"日常作息"},{"jp":"音楽を聞きます。","kana":"おんがくを ききます","romaji":"ongaku o kikimasu","zh":"聽音樂","cat":"日常作息"},{"jp":"本を読みます。","kana":"ほんを よみます","romaji":"hon o yomimasu","zh":"看書","cat":"日常作息"},{"jp":"日本語を勉強します。","kana":"にほんごを べんきょうします","romaji":"nihongo o benkyō shimasu","zh":"學日語","cat":"日常作息"},{"jp":"十一時に寝ます。","kana":"じゅういちじに ねます","romaji":"jūichiji ni nemasu","zh":"十一點睡覺","cat":"日常作息"},{"jp":"うれしいです。","kana":"うれしいです","romaji":"ureshii desu","zh":"很開心","cat":"感受狀態"},{"jp":"楽しいです。","kana":"たのしいです","romaji":"tanoshii desu","zh":"很快樂","cat":"感受狀態"},{"jp":"悲しいです。","kana":"かなしいです","romaji":"kanashii desu","zh":"很難過","cat":"感受狀態"},{"jp":"疲れました。","kana":"つかれました","romaji":"tsukaremashita","zh":"累了","cat":"感受狀態"},{"jp":"お腹が空きました。","kana":"おなかが すきました","romaji":"onaka ga sukimashita","zh":"肚子餓了","cat":"感受狀態"},{"jp":"のどが渇きました。","kana":"のどが かわきました","romaji":"nodo ga kawakimashita","zh":"口渴了","cat":"感受狀態"},{"jp":"眠いです。","kana":"ねむいです","romaji":"nemui desu","zh":"想睡","cat":"感受狀態"},{"jp":"暑いです。","kana":"あついです","romaji":"atsui desu","zh":"好熱","cat":"感受狀態"},{"jp":"寒いです。","kana":"さむいです","romaji":"samui desu","zh":"好冷","cat":"感受狀態"},{"jp":"大丈夫です。","kana":"だいじょうぶです","romaji":"daijōbu desu","zh":"沒關係／沒事","cat":"感受狀態"},{"jp":"分かりました。","kana":"わかりました","romaji":"wakarimashita","zh":"我懂了","cat":"感受狀態"},{"jp":"分かりません。","kana":"わかりません","romaji":"wakarimasen","zh":"我不懂","cat":"感受狀態"},{"jp":"ちょっと待ってください。","kana":"ちょっと まってください","romaji":"chotto matte kudasai","zh":"請等一下","cat":"感受狀態"},{"jp":"もう一度お願いします。","kana":"もういちど おねがいします","romaji":"mō ichido onegaishimasu","zh":"請再說一次","cat":"感受狀態"},{"jp":"ゆっくり話してください。","kana":"ゆっくり はなしてください","romaji":"yukkuri hanashite kudasai","zh":"請說慢一點","cat":"感受狀態"},{"jp":"今日は何曜日ですか。","kana":"きょうは なんようびですか","romaji":"kyō wa nan'yōbi desu ka","zh":"今天星期幾？","cat":"時間日期"},{"jp":"今何時ですか。","kana":"いま なんじですか","romaji":"ima nanji desu ka","zh":"現在幾點？","cat":"時間日期"},{"jp":"明日は休みです。","kana":"あしたは やすみです","romaji":"ashita wa yasumi desu","zh":"明天放假","cat":"時間日期"},{"jp":"昨日は忙しかったです。","kana":"きのうは いそがしかったです","romaji":"kinō wa isogashikatta desu","zh":"昨天很忙","cat":"時間日期"},{"jp":"週末に映画を見ます。","kana":"しゅうまつに えいがを みます","romaji":"shūmatsu ni eiga o mimasu","zh":"週末看電影","cat":"時間日期"},{"jp":"毎朝散歩します。","kana":"まいあさ さんぽします","romaji":"maiasa sanpo shimasu","zh":"每天早上散步","cat":"時間日期"},{"jp":"時々友達に会います。","kana":"ときどき ともだちに あいます","romaji":"tokidoki tomodachi ni aimasu","zh":"偶爾見朋友","cat":"時間日期"},{"jp":"いつも七時に起きます。","kana":"いつも しちじに おきます","romaji":"itsumo shichiji ni okimasu","zh":"總是七點起床","cat":"時間日期"},{"jp":"もうすぐ着きます。","kana":"もうすぐ つきます","romaji":"mō sugu tsukimasu","zh":"快到了","cat":"時間日期"},{"jp":"まだ時間があります。","kana":"まだ じかんが あります","romaji":"mada jikan ga arimasu","zh":"還有時間","cat":"時間日期"},{"jp":"家族は四人です。","kana":"かぞくは よにんです","romaji":"kazoku wa yonin desu","zh":"家裡有四個人","cat":"家與家人"},{"jp":"母は料理が上手です。","kana":"ははは りょうりが じょうずです","romaji":"haha wa ryōri ga jōzu desu","zh":"媽媽很會做菜","cat":"家與家人"},{"jp":"父は会社員です。","kana":"ちちは かいしゃいんです","romaji":"chichi wa kaishain desu","zh":"爸爸是上班族","cat":"家與家人"},{"jp":"部屋を掃除します。","kana":"へやを そうじします","romaji":"heya o sōji shimasu","zh":"打掃房間","cat":"家與家人"},{"jp":"洗濯をします。","kana":"せんたくを します","romaji":"sentaku o shimasu","zh":"洗衣服","cat":"家與家人"},{"jp":"窓を開けてください。","kana":"まどを あけてください","romaji":"mado o akete kudasai","zh":"請開窗","cat":"家與家人"},{"jp":"電気を消してください。","kana":"でんきを けしてください","romaji":"denki o keshite kudasai","zh":"請關燈","cat":"家與家人"},{"jp":"猫が好きです。","kana":"ねこが すきです","romaji":"neko ga suki desu","zh":"我喜歡貓","cat":"家與家人"},{"jp":"犬を飼っています。","kana":"いぬを かっています","romaji":"inu o katte imasu","zh":"我有養狗","cat":"家與家人"},{"jp":"近くに公園があります。","kana":"ちかくに こうえんが あります","romaji":"chikaku ni kōen ga arimasu","zh":"附近有公園","cat":"家與家人"},{"jp":"水をください。","kana":"みずを ください","romaji":"mizu o kudasai","zh":"請給我水","cat":"飲食購物"},{"jp":"お茶が飲みたいです。","kana":"おちゃが のみたいです","romaji":"ocha ga nomitai desu","zh":"想喝茶","cat":"飲食購物"},{"jp":"甘いものが好きです。","kana":"あまいものが すきです","romaji":"amai mono ga suki desu","zh":"喜歡甜食","cat":"飲食購物"},{"jp":"野菜をたくさん食べます。","kana":"やさいを たくさん たべます","romaji":"yasai o takusan tabemasu","zh":"吃很多蔬菜","cat":"飲食購物"},{"jp":"今日の晩ご飯は何ですか。","kana":"きょうの ばんごはんは なんですか","romaji":"kyō no bangohan wa nan desu ka","zh":"今天晚餐吃什麼？","cat":"飲食購物"},{"jp":"スーパーへ買い物に行きます。","kana":"すーぱーへ かいものに いきます","romaji":"sūpā e kaimono ni ikimasu","zh":"去超市買東西","cat":"飲食購物"},{"jp":"牛乳を買いました。","kana":"ぎゅうにゅうを かいました","romaji":"gyūnyū o kaimashita","zh":"買了牛奶","cat":"飲食購物"},{"jp":"少し高いです。","kana":"すこし たかいです","romaji":"sukoshi takai desu","zh":"有點貴","cat":"飲食購物"},{"jp":"これはいくらですか。","kana":"これは いくらですか","romaji":"kore wa ikura desu ka","zh":"這個多少錢？","cat":"飲食購物"},{"jp":"現金で払います。","kana":"げんきんで はらいます","romaji":"genkin de haraimasu","zh":"用現金付","cat":"飲食購物"},{"jp":"宿題をしました。","kana":"しゅくだいを しました","romaji":"shukudai o shimashita","zh":"做完功課了","cat":"學校工作社交"},{"jp":"質問があります。","kana":"しつもんが あります","romaji":"shitsumon ga arimasu","zh":"我有問題","cat":"學校工作社交"},{"jp":"明日テストがあります。","kana":"あした てすとが あります","romaji":"ashita tesuto ga arimasu","zh":"明天有考試","cat":"學校工作社交"},{"jp":"会議は三時からです。","kana":"かいぎは さんじからです","romaji":"kaigi wa sanji kara desu","zh":"會議三點開始","cat":"學校工作社交"},{"jp":"メールを送りました。","kana":"めーるを おくりました","romaji":"mēru o okurimashita","zh":"寄了電子郵件","cat":"學校工作社交"},{"jp":"電話をかけます。","kana":"でんわを かけます","romaji":"denwa o kakemasu","zh":"打電話","cat":"學校工作社交"},{"jp":"友達と話します。","kana":"ともだちと はなします","romaji":"tomodachi to hanashimasu","zh":"和朋友聊天","cat":"學校工作社交"},{"jp":"一緒に行きましょう。","kana":"いっしょに いきましょう","romaji":"issho ni ikimashō","zh":"一起去吧","cat":"學校工作社交"},{"jp":"お誕生日おめでとうございます。","kana":"おたんじょうび おめでとうございます","romaji":"otanjōbi omedetō gozaimasu","zh":"生日快樂","cat":"學校工作社交"},{"jp":"頑張ってください。","kana":"がんばってください","romaji":"ganbatte kudasai","zh":"加油","cat":"學校工作社交"},{"jp":"今日はいい天気です。","kana":"きょうは いい てんきです","romaji":"kyō wa ii tenki desu","zh":"今天天氣很好","cat":"天氣健康"},{"jp":"雨が降っています。","kana":"あめが ふっています","romaji":"ame ga futte imasu","zh":"正在下雨","cat":"天氣健康"},{"jp":"明日は晴れるでしょう。","kana":"あしたは はれるでしょう","romaji":"ashita wa hareru deshō","zh":"明天應該會放晴","cat":"天氣健康"},{"jp":"風が強いです。","kana":"かぜが つよいです","romaji":"kaze ga tsuyoi desu","zh":"風很大","cat":"天氣健康"},{"jp":"頭が痛いです。","kana":"あたまが いたいです","romaji":"atama ga itai desu","zh":"頭痛","cat":"天氣健康"},{"jp":"熱があります。","kana":"ねつが あります","romaji":"netsu ga arimasu","zh":"發燒了","cat":"天氣健康"},{"jp":"薬を飲みました。","kana":"くすりを のみました","romaji":"kusuri o nomimashita","zh":"吃藥了","cat":"天氣健康"},{"jp":"病院へ行きます。","kana":"びょういんへ いきます","romaji":"byōin e ikimasu","zh":"去醫院","cat":"天氣健康"},{"jp":"運動が大切です。","kana":"うんどうが たいせつです","romaji":"undō ga taisetsu desu","zh":"運動很重要","cat":"天氣健康"},{"jp":"早く寝たほうがいいです。","kana":"はやく ねたほうが いいです","romaji":"hayaku neta hō ga ii desu","zh":"早點睡比較好","cat":"天氣健康"}],"travel":[{"jp":"空港へ行きたいです。","kana":"くうこうへ いきたいです","romaji":"kūkō e ikitai desu","zh":"我想去機場","cat":"機場"},{"jp":"チェックインをお願いします。","kana":"ちぇっくいんを おねがいします","romaji":"chekkuin o onegaishimasu","zh":"我要辦登機手續","cat":"機場"},{"jp":"窓側の席をお願いします。","kana":"まどがわの せきを おねがいします","romaji":"madogawa no seki o onegaishimasu","zh":"請給我靠窗的座位","cat":"機場"},{"jp":"荷物を預けたいです。","kana":"にもつを あずけたいです","romaji":"nimotsu o azuketai desu","zh":"我要託運行李","cat":"機場"},{"jp":"搭乗口はどこですか。","kana":"とうじょうぐちは どこですか","romaji":"tōjōguchi wa doko desu ka","zh":"登機門在哪裡？","cat":"機場"},{"jp":"飛行機は何時に出発しますか。","kana":"ひこうきは なんじに しゅっぱつしますか","romaji":"hikōki wa nanji ni shuppatsu shimasu ka","zh":"飛機幾點起飛？","cat":"機場"},{"jp":"乗り継ぎがあります。","kana":"のりつぎが あります","romaji":"noritsugi ga arimasu","zh":"我要轉機","cat":"機場"},{"jp":"観光で来ました。","kana":"かんこうで きました","romaji":"kankō de kimashita","zh":"我是來觀光的","cat":"機場"},{"jp":"三日間滞在します。","kana":"みっかかん たいざいします","romaji":"mikkakan taizai shimasu","zh":"我會停留三天","cat":"機場"},{"jp":"両替をしたいです。","kana":"りょうがえを したいです","romaji":"ryōgae o shitai desu","zh":"我想換錢","cat":"機場"},{"jp":"駅はどこですか。","kana":"えきは どこですか","romaji":"eki wa doko desu ka","zh":"車站在哪裡？","cat":"交通"},{"jp":"切符を一枚ください。","kana":"きっぷを いちまい ください","romaji":"kippu o ichimai kudasai","zh":"請給我一張票","cat":"交通"},{"jp":"東京行きの電車はどれですか。","kana":"とうきょうゆきの でんしゃは どれですか","romaji":"Tōkyō-yuki no densha wa dore desu ka","zh":"去東京的電車是哪一班？","cat":"交通"},{"jp":"この電車は新宿に止まりますか。","kana":"この でんしゃは しんじゅくに とまりますか","romaji":"kono densha wa Shinjuku ni tomarimasu ka","zh":"這班車停新宿嗎？","cat":"交通"},{"jp":"次の駅で降ります。","kana":"つぎの えきで おります","romaji":"tsugi no eki de orimasu","zh":"我在下一站下車","cat":"交通"},{"jp":"バス停はどこですか。","kana":"ばすていは どこですか","romaji":"basutei wa doko desu ka","zh":"公車站在哪裡？","cat":"交通"},{"jp":"タクシーを呼んでください。","kana":"たくしーを よんでください","romaji":"takushī o yonde kudasai","zh":"請幫我叫計程車","cat":"交通"},{"jp":"この住所までお願いします。","kana":"この じゅうしょまで おねがいします","romaji":"kono jūsho made onegaishimasu","zh":"請載我到這個地址","cat":"交通"},{"jp":"ここで止めてください。","kana":"ここで とめてください","romaji":"koko de tomete kudasai","zh":"請在這裡停車","cat":"交通"},{"jp":"料金はいくらですか。","kana":"りょうきんは いくらですか","romaji":"ryōkin wa ikura desu ka","zh":"車費多少？","cat":"交通"},{"jp":"ICカードは使えますか。","kana":"あいしーかーどは つかえますか","romaji":"aishī kādo wa tsukaemasu ka","zh":"可以用 IC 卡嗎？","cat":"交通"},{"jp":"乗り換えはどこですか。","kana":"のりかえは どこですか","romaji":"norikae wa doko desu ka","zh":"在哪裡轉乘？","cat":"交通"},{"jp":"出口はどちらですか。","kana":"でぐちは どちらですか","romaji":"deguchi wa dochira desu ka","zh":"出口在哪邊？","cat":"交通"},{"jp":"始発は何時ですか。","kana":"しはつは なんじですか","romaji":"shihatsu wa nanji desu ka","zh":"首班車幾點？","cat":"交通"},{"jp":"終電に間に合いますか。","kana":"しゅうでんに まにあいますか","romaji":"shūden ni maniaimasu ka","zh":"趕得上末班車嗎？","cat":"交通"},{"jp":"予約をしています。","kana":"よやくを しています","romaji":"yoyaku o shite imasu","zh":"我有預約","cat":"飯店"},{"jp":"部屋の鍵をください。","kana":"へやの かぎを ください","romaji":"heya no kagi o kudasai","zh":"請給我房間鑰匙","cat":"飯店"},{"jp":"朝食は何時からですか。","kana":"ちょうしょくは なんじからですか","romaji":"chōshoku wa nanji kara desu ka","zh":"早餐幾點開始？","cat":"飯店"},{"jp":"Wi-Fiのパスワードを教えてください。","kana":"わいふぁいの ぱすわーどを おしえてください","romaji":"waifai no pasuwādo o oshiete kudasai","zh":"請告訴我 Wi-Fi 密碼","cat":"飯店"},{"jp":"タオルをもう一枚ください。","kana":"たおるを もういちまい ください","romaji":"taoru o mō ichimai kudasai","zh":"請再給我一條毛巾","cat":"飯店"},{"jp":"エアコンが動きません。","kana":"えあこんが うごきません","romaji":"eakon ga ugokimasen","zh":"冷氣不會動","cat":"飯店"},{"jp":"部屋を掃除してください。","kana":"へやを そうじしてください","romaji":"heya o sōji shite kudasai","zh":"請打掃房間","cat":"飯店"},{"jp":"荷物を預かってもらえますか。","kana":"にもつを あずかってもらえますか","romaji":"nimotsu o azukatte moraemasu ka","zh":"可以寄放行李嗎？","cat":"飯店"},{"jp":"チェックアウトは何時ですか。","kana":"ちぇっくあうとは なんじですか","romaji":"chekkuauto wa nanji desu ka","zh":"退房是幾點？","cat":"飯店"},{"jp":"もう一泊できますか。","kana":"もう いっぱく できますか","romaji":"mō ippaku dekimasu ka","zh":"可以再住一晚嗎？","cat":"飯店"},{"jp":"静かな部屋をお願いします。","kana":"しずかな へやを おねがいします","romaji":"shizukana heya o onegaishimasu","zh":"請給我安靜的房間","cat":"飯店"},{"jp":"シャワーのお湯が出ません。","kana":"しゃわーの おゆが でません","romaji":"shawā no oyu ga demasen","zh":"蓮蓬頭沒有熱水","cat":"飯店"},{"jp":"モーニングコールをお願いします。","kana":"もーにんぐこーるを おねがいします","romaji":"mōningu kōru o onegaishimasu","zh":"請打電話叫我起床","cat":"飯店"},{"jp":"近くにコンビニはありますか。","kana":"ちかくに こんびには ありますか","romaji":"chikaku ni konbini wa arimasu ka","zh":"附近有便利商店嗎？","cat":"飯店"},{"jp":"お世話になりました。","kana":"おせわに なりました","romaji":"osewa ni narimashita","zh":"謝謝您的照顧","cat":"飯店"},{"jp":"二人です。","kana":"ふたりです","romaji":"futari desu","zh":"兩位","cat":"餐廳"},{"jp":"メニューを見せてください。","kana":"めにゅーを みせてください","romaji":"menyū o misete kudasai","zh":"請給我看菜單","cat":"餐廳"},{"jp":"おすすめは何ですか。","kana":"おすすめは なんですか","romaji":"osusume wa nan desu ka","zh":"有什麼推薦的？","cat":"餐廳"},{"jp":"これをください。","kana":"これを ください","romaji":"kore o kudasai","zh":"請給我這個","cat":"餐廳"},{"jp":"ラーメンを一つお願いします。","kana":"らーめんを ひとつ おねがいします","romaji":"rāmen o hitotsu onegaishimasu","zh":"一碗拉麵，謝謝","cat":"餐廳"},{"jp":"辛くないものがいいです。","kana":"からくないものが いいです","romaji":"karakunai mono ga ii desu","zh":"我想要不辣的","cat":"餐廳"},{"jp":"牛肉は食べられません。","kana":"ぎゅうにくは たべられません","romaji":"gyūniku wa taberaremasen","zh":"我不能吃牛肉","cat":"餐廳"},{"jp":"お水をください。","kana":"おみずを ください","romaji":"omizu o kudasai","zh":"請給我水","cat":"餐廳"},{"jp":"取り皿をください。","kana":"とりざらを ください","romaji":"torizara o kudasai","zh":"請給我小盤子","cat":"餐廳"},{"jp":"お会計をお願いします。","kana":"おかいけいを おねがいします","romaji":"okaikei o onegaishimasu","zh":"請結帳","cat":"餐廳"},{"jp":"カードで払えますか。","kana":"かーどで はらえますか","romaji":"kādo de haraemasu ka","zh":"可以刷卡嗎？","cat":"餐廳"},{"jp":"別々に払えますか。","kana":"べつべつに はらえますか","romaji":"betsubetsu ni haraemasu ka","zh":"可以分開付嗎？","cat":"餐廳"},{"jp":"持ち帰りできますか。","kana":"もちかえり できますか","romaji":"mochikaeri dekimasu ka","zh":"可以外帶嗎？","cat":"餐廳"},{"jp":"とても美味しいです。","kana":"とても おいしいです","romaji":"totemo oishii desu","zh":"非常好吃","cat":"餐廳"},{"jp":"予約なしでも入れますか。","kana":"よやくなしでも はいれますか","romaji":"yoyaku nashi demo hairemasu ka","zh":"沒預約也可以進去嗎？","cat":"餐廳"},{"jp":"これを見せてください。","kana":"これを みせてください","romaji":"kore o misete kudasai","zh":"請讓我看這個","cat":"購物"},{"jp":"試着できますか。","kana":"しちゃく できますか","romaji":"shichaku dekimasu ka","zh":"可以試穿嗎？","cat":"購物"},{"jp":"もっと小さいサイズはありますか。","kana":"もっと ちいさい さいずは ありますか","romaji":"motto chiisai saizu wa arimasu ka","zh":"有更小的尺寸嗎？","cat":"購物"},{"jp":"ほかの色はありますか。","kana":"ほかの いろは ありますか","romaji":"hoka no iro wa arimasu ka","zh":"有其他顏色嗎？","cat":"購物"},{"jp":"免税できますか。","kana":"めんぜい できますか","romaji":"menzei dekimasu ka","zh":"可以免稅嗎？","cat":"購物"},{"jp":"袋をください。","kana":"ふくろを ください","romaji":"fukuro o kudasai","zh":"請給我袋子","cat":"購物"},{"jp":"プレゼント用に包んでください。","kana":"ぷれぜんとように つつんでください","romaji":"purezento-yō ni tsutsunde kudasai","zh":"請包裝成禮物","cat":"購物"},{"jp":"少し考えます。","kana":"すこし かんがえます","romaji":"sukoshi kangaemasu","zh":"我考慮一下","cat":"購物"},{"jp":"これにします。","kana":"これに します","romaji":"kore ni shimasu","zh":"我要這個","cat":"購物"},{"jp":"返品できますか。","kana":"へんぴん できますか","romaji":"henpin dekimasu ka","zh":"可以退貨嗎？","cat":"購物"},{"jp":"営業時間は何時までですか。","kana":"えいぎょうじかんは なんじまでですか","romaji":"eigyō jikan wa nanji made desu ka","zh":"營業到幾點？","cat":"購物"},{"jp":"お土産を探しています。","kana":"おみやげを さがしています","romaji":"omiyage o sagashite imasu","zh":"我在找伴手禮","cat":"購物"},{"jp":"人気の商品はどれですか。","kana":"にんきの しょうひんは どれですか","romaji":"ninki no shōhin wa dore desu ka","zh":"人氣商品是哪個？","cat":"購物"},{"jp":"レジはどこですか。","kana":"れじは どこですか","romaji":"reji wa doko desu ka","zh":"收銀台在哪裡？","cat":"購物"},{"jp":"領収書をください。","kana":"りょうしゅうしょを ください","romaji":"ryōshūsho o kudasai","zh":"請給我收據","cat":"購物"},{"jp":"トイレはどこですか。","kana":"といれは どこですか","romaji":"toire wa doko desu ka","zh":"廁所在哪裡？","cat":"問路觀光"},{"jp":"この道をまっすぐですか。","kana":"この みちを まっすぐですか","romaji":"kono michi o massugu desu ka","zh":"是沿這條路直走嗎？","cat":"問路觀光"},{"jp":"右に曲がりますか。","kana":"みぎに まがりますか","romaji":"migi ni magarimasu ka","zh":"要右轉嗎？","cat":"問路觀光"},{"jp":"ここから歩いて何分ですか。","kana":"ここから あるいて なんぷんですか","romaji":"koko kara aruite nanpun desu ka","zh":"從這裡走路幾分鐘？","cat":"問路觀光"},{"jp":"地図を見せてください。","kana":"ちずを みせてください","romaji":"chizu o misete kudasai","zh":"請給我看地圖","cat":"問路觀光"},{"jp":"写真を撮ってもいいですか。","kana":"しゃしんを とっても いいですか","romaji":"shashin o totte mo ii desu ka","zh":"可以拍照嗎？","cat":"問路觀光"},{"jp":"写真を撮ってください。","kana":"しゃしんを とってください","romaji":"shashin o totte kudasai","zh":"請幫我拍照","cat":"問路觀光"},{"jp":"入場料はいくらですか。","kana":"にゅうじょうりょうは いくらですか","romaji":"nyūjōryō wa ikura desu ka","zh":"門票多少錢？","cat":"問路觀光"},{"jp":"何時まで開いていますか。","kana":"なんじまで あいていますか","romaji":"nanji made aite imasu ka","zh":"開到幾點？","cat":"問路觀光"},{"jp":"ガイドはありますか。","kana":"がいどは ありますか","romaji":"gaido wa arimasu ka","zh":"有導覽嗎？","cat":"問路觀光"},{"jp":"中国語の案内はありますか。","kana":"ちゅうごくごの あんないは ありますか","romaji":"chūgokugo no annai wa arimasu ka","zh":"有中文說明嗎？","cat":"問路觀光"},{"jp":"この景色は素晴らしいです。","kana":"この けしきは すばらしいです","romaji":"kono keshiki wa subarashii desu","zh":"這景色真棒","cat":"問路觀光"},{"jp":"また来たいです。","kana":"また きたいです","romaji":"mata kitai desu","zh":"想再來","cat":"問路觀光"},{"jp":"おすすめの場所を教えてください。","kana":"おすすめの ばしょを おしえてください","romaji":"osusume no basho o oshiete kudasai","zh":"請推薦值得去的地方","cat":"問路觀光"},{"jp":"近くに薬局はありますか。","kana":"ちかくに やっきょくは ありますか","romaji":"chikaku ni yakkyoku wa arimasu ka","zh":"附近有藥局嗎？","cat":"問路觀光"},{"jp":"助けてください。","kana":"たすけてください","romaji":"tasukete kudasai","zh":"請幫幫我","cat":"緊急求助"},{"jp":"道に迷いました。","kana":"みちに まよいました","romaji":"michi ni mayoimashita","zh":"我迷路了","cat":"緊急求助"},{"jp":"財布をなくしました。","kana":"さいふを なくしました","romaji":"saifu o nakushimashita","zh":"錢包不見了","cat":"緊急求助"},{"jp":"パスポートを落としました。","kana":"ぱすぽーとを おとしました","romaji":"pasupōto o otoshimashita","zh":"護照掉了","cat":"緊急求助"},{"jp":"気分が悪いです。","kana":"きぶんが わるいです","romaji":"kibun ga warui desu","zh":"我不舒服","cat":"緊急求助"},{"jp":"病院はどこですか。","kana":"びょういんは どこですか","romaji":"byōin wa doko desu ka","zh":"醫院在哪裡？","cat":"緊急求助"},{"jp":"警察を呼んでください。","kana":"けいさつを よんでください","romaji":"keisatsu o yonde kudasai","zh":"請叫警察","cat":"緊急求助"},{"jp":"救急車をお願いします。","kana":"きゅうきゅうしゃを おねがいします","romaji":"kyūkyūsha o onegaishimasu","zh":"請叫救護車","cat":"緊急求助"},{"jp":"英語が話せる人はいますか。","kana":"えいごが はなせる ひとは いますか","romaji":"eigo ga hanaseru hito wa imasu ka","zh":"有人會說英語嗎？","cat":"緊急求助"},{"jp":"中国語が話せる人はいますか。","kana":"ちゅうごくごが はなせる ひとは いますか","romaji":"chūgokugo ga hanaseru hito wa imasu ka","zh":"有人會說中文嗎？","cat":"緊急求助"},{"jp":"電話を借りてもいいですか。","kana":"でんわを かりても いいですか","romaji":"denwa o karite mo ii desu ka","zh":"可以借電話嗎？","cat":"緊急求助"},{"jp":"充電できますか。","kana":"じゅうでん できますか","romaji":"jūden dekimasu ka","zh":"可以充電嗎？","cat":"緊急求助"},{"jp":"忘れ物をしました。","kana":"わすれものを しました","romaji":"wasuremono o shimashita","zh":"我有東西忘記拿","cat":"緊急求助"},{"jp":"代表処に連絡したいです。","kana":"だいひょうしょに れんらくしたいです","romaji":"daihyōsho ni renraku shitai desu","zh":"我想聯絡代表處","cat":"緊急求助"},{"jp":"ありがとうございました。","kana":"ありがとうございました","romaji":"arigatō gozaimashita","zh":"非常感謝（對已完成的事）","cat":"緊急求助"}],"words":[{"jp":"ご飯","kana":"ごはん","romaji":"gohan","zh":"飯／餐","cat":"食物"},{"jp":"パン","kana":"ぱん","romaji":"pan","zh":"麵包","cat":"食物"},{"jp":"魚","kana":"さかな","romaji":"sakana","zh":"魚","cat":"食物"},{"jp":"肉","kana":"にく","romaji":"niku","zh":"肉","cat":"食物"},{"jp":"野菜","kana":"やさい","romaji":"yasai","zh":"蔬菜","cat":"食物"},{"jp":"果物","kana":"くだもの","romaji":"kudamono","zh":"水果","cat":"食物"},{"jp":"お茶","kana":"おちゃ","romaji":"ocha","zh":"茶","cat":"食物"},{"jp":"水","kana":"みず","romaji":"mizu","zh":"水","cat":"食物"},{"jp":"卵","kana":"たまご","romaji":"tamago","zh":"蛋","cat":"食物"},{"jp":"牛乳","kana":"ぎゅうにゅう","romaji":"gyūnyū","zh":"牛奶","cat":"食物"},{"jp":"電車","kana":"でんしゃ","romaji":"densha","zh":"電車","cat":"交通"},{"jp":"バス","kana":"ばす","romaji":"basu","zh":"公車","cat":"交通"},{"jp":"タクシー","kana":"たくしー","romaji":"takushī","zh":"計程車","cat":"交通"},{"jp":"飛行機","kana":"ひこうき","romaji":"hikōki","zh":"飛機","cat":"交通"},{"jp":"自転車","kana":"じてんしゃ","romaji":"jitensha","zh":"腳踏車","cat":"交通"},{"jp":"駅","kana":"えき","romaji":"eki","zh":"車站","cat":"交通"},{"jp":"切符","kana":"きっぷ","romaji":"kippu","zh":"車票","cat":"交通"},{"jp":"地図","kana":"ちず","romaji":"chizu","zh":"地圖","cat":"交通"},{"jp":"空港","kana":"くうこう","romaji":"kūkō","zh":"機場","cat":"交通"},{"jp":"船","kana":"ふね","romaji":"fune","zh":"船","cat":"交通"},{"jp":"学校","kana":"がっこう","romaji":"gakkō","zh":"學校","cat":"場所"},{"jp":"病院","kana":"びょういん","romaji":"byōin","zh":"醫院","cat":"場所"},{"jp":"銀行","kana":"ぎんこう","romaji":"ginkō","zh":"銀行","cat":"場所"},{"jp":"公園","kana":"こうえん","romaji":"kōen","zh":"公園","cat":"場所"},{"jp":"店","kana":"みせ","romaji":"mise","zh":"商店","cat":"場所"},{"jp":"家","kana":"いえ","romaji":"ie","zh":"家","cat":"場所"},{"jp":"部屋","kana":"へや","romaji":"heya","zh":"房間","cat":"場所"},{"jp":"図書館","kana":"としょかん","romaji":"toshokan","zh":"圖書館","cat":"場所"},{"jp":"郵便局","kana":"ゆうびんきょく","romaji":"yūbinkyoku","zh":"郵局","cat":"場所"},{"jp":"ホテル","kana":"ほてる","romaji":"hoteru","zh":"飯店","cat":"場所"},{"jp":"今日","kana":"きょう","romaji":"kyō","zh":"今天","cat":"時間"},{"jp":"明日","kana":"あした","romaji":"ashita","zh":"明天","cat":"時間"},{"jp":"昨日","kana":"きのう","romaji":"kinō","zh":"昨天","cat":"時間"},{"jp":"朝","kana":"あさ","romaji":"asa","zh":"早上","cat":"時間"},{"jp":"夜","kana":"よる","romaji":"yoru","zh":"夜晚","cat":"時間"},{"jp":"週末","kana":"しゅうまつ","romaji":"shūmatsu","zh":"週末","cat":"時間"},{"jp":"毎日","kana":"まいにち","romaji":"mainichi","zh":"每天","cat":"時間"},{"jp":"今","kana":"いま","romaji":"ima","zh":"現在","cat":"時間"},{"jp":"前","kana":"まえ","romaji":"mae","zh":"前面／之前","cat":"時間"},{"jp":"後","kana":"あと","romaji":"ato","zh":"後面／之後","cat":"時間"},{"jp":"大きい","kana":"おおきい","romaji":"ōkii","zh":"大的","cat":"形容詞"},{"jp":"小さい","kana":"ちいさい","romaji":"chiisai","zh":"小的","cat":"形容詞"},{"jp":"新しい","kana":"あたらしい","romaji":"atarashii","zh":"新的","cat":"形容詞"},{"jp":"古い","kana":"ふるい","romaji":"furui","zh":"舊的","cat":"形容詞"},{"jp":"高い","kana":"たかい","romaji":"takai","zh":"貴的／高的","cat":"形容詞"},{"jp":"安い","kana":"やすい","romaji":"yasui","zh":"便宜的","cat":"形容詞"},{"jp":"暑い","kana":"あつい","romaji":"atsui","zh":"熱的（天氣）","cat":"形容詞"},{"jp":"寒い","kana":"さむい","romaji":"samui","zh":"冷的（天氣）","cat":"形容詞"},{"jp":"忙しい","kana":"いそがしい","romaji":"isogashii","zh":"忙碌的","cat":"形容詞"},{"jp":"楽しい","kana":"たのしい","romaji":"tanoshii","zh":"快樂的","cat":"形容詞"},{"jp":"行く","kana":"いく","romaji":"iku","zh":"去","cat":"動詞"},{"jp":"来る","kana":"くる","romaji":"kuru","zh":"來","cat":"動詞"},{"jp":"見る","kana":"みる","romaji":"miru","zh":"看","cat":"動詞"},{"jp":"聞く","kana":"きく","romaji":"kiku","zh":"聽／問","cat":"動詞"},{"jp":"話す","kana":"はなす","romaji":"hanasu","zh":"說","cat":"動詞"},{"jp":"読む","kana":"よむ","romaji":"yomu","zh":"讀","cat":"動詞"},{"jp":"書く","kana":"かく","romaji":"kaku","zh":"寫","cat":"動詞"},{"jp":"買う","kana":"かう","romaji":"kau","zh":"買","cat":"動詞"},{"jp":"食べる","kana":"たべる","romaji":"taberu","zh":"吃","cat":"動詞"},{"jp":"飲む","kana":"のむ","romaji":"nomu","zh":"喝","cat":"動詞"}],"para":[{"original":"ありがとうございます。","kana":"ありがとうございます","zh":"謝謝","options":["感謝します。","ごめんなさい。","さようなら。"],"answer":0,"note":"「感謝します（かんしゃします）」也是謝謝，語氣較正式；口語也常說「どうもありがとう」。"},{"original":"すみません。","kana":"すみません","zh":"不好意思（道歉）","options":["おはようございます。","申し訳ありません。","いただきます。"],"answer":1,"note":"「申し訳ありません（もうしわけありません）」是更鄭重的道歉。"},{"original":"分かりました。","kana":"わかりました","zh":"我懂了／知道了","options":["分かりません。","忘れました。","了解しました。"],"answer":2,"note":"「了解しました（りょうかいしました）」常用於工作場合，表示收到、明白。"},{"original":"ちょっと待ってください。","kana":"ちょっと まってください","zh":"請等一下","options":["少々お待ちください。","早くしてください。","もう一度ください。"],"answer":0,"note":"「少々お待ちください（しょうしょう おまちください）」是服務業常用的禮貌說法。"},{"original":"大丈夫です。","kana":"だいじょうぶです","zh":"沒關係／沒問題","options":["危ないです。","問題ありません。","忙しいです。"],"answer":1,"note":"「問題ありません（もんだいありません）」直譯是「沒有問題」。"},{"original":"お腹が空きました。","kana":"おなかが すきました","zh":"肚子餓了","options":["お腹がいっぱいです。","のどが渇きました。","お腹がペコペコです。"],"answer":2,"note":"「ペコペコ」是形容肚子很餓的擬態語，口語又可愛。"},{"original":"疲れました。","kana":"つかれました","zh":"累了","options":["くたくたです。","元気です。","眠くないです。"],"answer":0,"note":"「くたくた」表示累到沒力氣的樣子。"},{"original":"忙しいです。","kana":"いそがしいです","zh":"很忙","options":["暇です。","時間があります。","時間がありません。"],"answer":2,"note":"「時間がありません（じかんがありません）」＝沒有時間，間接表達很忙。"},{"original":"高いです。","kana":"たかいです","zh":"很貴","options":["安いです。","値段が高いです。","小さいです。"],"answer":1,"note":"「値段が高い（ねだんがたかい）」明說是價格高，避免和「高」混淆。"},{"original":"近いです。","kana":"ちかいです","zh":"很近","options":["すぐそこです。","遠いです。","ここです。"],"answer":0,"note":"「すぐそこです」＝就在那邊不遠處，問路時很常用。"},{"original":"早く寝ます。","kana":"はやく ねます","zh":"早點睡","options":["遅く起きます。","早めに休みます。","寝ません。"],"answer":1,"note":"「早めに休みます（はやめに やすみます）」＝提早休息。"},{"original":"すごいです。","kana":"すごいです","zh":"好厲害","options":["普通です。","つまらないです。","素晴らしいです。"],"answer":2,"note":"「素晴らしい（すばらしい）」是「太棒了、了不起」，語氣比すごい更正式。"},{"original":"難しいです。","kana":"むずかしいです","zh":"很難","options":["簡単ではありません。","簡単です。","易しいです。"],"answer":0,"note":"「簡単ではありません（かんたんではありません）」＝並不簡單，委婉說法。"},{"original":"欲しいです。","kana":"ほしいです","zh":"我想要","options":["いりません。","手に入れたいです。","あげます。"],"answer":1,"note":"「手に入れたい（てにいれたい）」＝想得到手。"},{"original":"行きたいです。","kana":"いきたいです","zh":"我想去","options":["行きたくないです。","帰りたいです。","行ってみたいです。"],"answer":2,"note":"「行ってみたい」＝想去看看，多了「體驗看看」的語感。"},{"original":"楽しいです。","kana":"たのしいです","zh":"很快樂","options":["ワクワクします。","悲しいです。","退屈です。"],"answer":0,"note":"「ワクワクします」形容期待、興奮開心的感覺。"}],"swap":[{"title":"我喜歡＿＿","template":"私は{word}が好きです。","kanaTemplate":"わたしは {word}が すきです","zh":"我喜歡＿＿。","words":[{"jp":"猫","kana":"ねこ","zh":"貓"},{"jp":"音楽","kana":"おんがく","zh":"音樂"},{"jp":"映画","kana":"えいが","zh":"電影"},{"jp":"日本語","kana":"にほんご","zh":"日語"},{"jp":"旅行","kana":"りょこう","zh":"旅行"},{"jp":"甘いもの","kana":"あまいもの","zh":"甜食"}]},{"title":"請給我＿＿","template":"{word}をください。","kanaTemplate":"{word}を ください","zh":"請給我＿＿。","words":[{"jp":"水","kana":"みず","zh":"水"},{"jp":"メニュー","kana":"めにゅー","zh":"菜單"},{"jp":"切符","kana":"きっぷ","zh":"車票"},{"jp":"袋","kana":"ふくろ","zh":"袋子"},{"jp":"領収書","kana":"りょうしゅうしょ","zh":"收據"},{"jp":"地図","kana":"ちず","zh":"地圖"}]},{"title":"我想去＿＿","template":"{word}へ行きたいです。","kanaTemplate":"{word}へ いきたいです","zh":"我想去＿＿。","words":[{"jp":"東京","kana":"とうきょう","zh":"東京"},{"jp":"京都","kana":"きょうと","zh":"京都"},{"jp":"海","kana":"うみ","zh":"海邊"},{"jp":"山","kana":"やま","zh":"山上"},{"jp":"公園","kana":"こうえん","zh":"公園"},{"jp":"温泉","kana":"おんせん","zh":"溫泉"}]},{"title":"＿＿在哪裡？","template":"{word}はどこですか。","kanaTemplate":"{word}は どこですか","zh":"＿＿在哪裡？","words":[{"jp":"駅","kana":"えき","zh":"車站"},{"jp":"トイレ","kana":"といれ","zh":"廁所"},{"jp":"出口","kana":"でぐち","zh":"出口"},{"jp":"銀行","kana":"ぎんこう","zh":"銀行"},{"jp":"病院","kana":"びょういん","zh":"醫院"},{"jp":"レジ","kana":"れじ","zh":"收銀台"}]},{"title":"我想吃＿＿","template":"{word}が食べたいです。","kanaTemplate":"{word}が たべたいです","zh":"我想吃＿＿。","words":[{"jp":"寿司","kana":"すし","zh":"壽司"},{"jp":"ラーメン","kana":"らーめん","zh":"拉麵"},{"jp":"天ぷら","kana":"てんぷら","zh":"天婦羅"},{"jp":"ケーキ","kana":"けーき","zh":"蛋糕"},{"jp":"果物","kana":"くだもの","zh":"水果"},{"jp":"焼き肉","kana":"やきにく","zh":"燒肉"}]},{"title":"今天很＿＿","template":"今日は{word}です。","kanaTemplate":"きょうは {word}です","zh":"今天很＿＿。","words":[{"jp":"暑い","kana":"あつい","zh":"熱"},{"jp":"寒い","kana":"さむい","zh":"冷"},{"jp":"忙しい","kana":"いそがしい","zh":"忙"},{"jp":"楽しい","kana":"たのしい","zh":"快樂"},{"jp":"涼しい","kana":"すずしい","zh":"涼爽"},{"jp":"暖かい","kana":"あたたかい","zh":"溫暖"}]},{"title":"我會＿＿","template":"{word}ができます。","kanaTemplate":"{word}が できます","zh":"我會＿＿。","words":[{"jp":"日本語","kana":"にほんご","zh":"日語"},{"jp":"料理","kana":"りょうり","zh":"做菜"},{"jp":"運転","kana":"うんてん","zh":"開車"},{"jp":"水泳","kana":"すいえい","zh":"游泳"},{"jp":"ピアノ","kana":"ぴあの","zh":"鋼琴"},{"jp":"英語","kana":"えいご","zh":"英語"}]},{"title":"＿＿點起床","template":"{word}時に起きます。","kanaTemplate":"{word}じに おきます","zh":"＿＿點起床。","words":[{"jp":"五","kana":"ご","zh":"五"},{"jp":"六","kana":"ろく","zh":"六"},{"jp":"七","kana":"しち","zh":"七"},{"jp":"八","kana":"はち","zh":"八"},{"jp":"九","kana":"く","zh":"九"},{"jp":"十","kana":"じゅう","zh":"十"}]}],"dlg":[{"id":"life-greeting","kind":"life","title":"初次見面打招呼","scene":"在公寓樓下遇到新鄰居","roles":["さくら","リンさん"],"lines":[{"speaker":0,"jp":"こんにちは。はじめまして。さくらです。","kana":"こんにちは。はじめまして。さくらです","zh":"你好，初次見面，我是櫻。","highlights":[{"text":"はじめまして","kana":"はじめまして","zh":"初次見面"}]},{"speaker":1,"jp":"はじめまして。リンです。台湾から来ました。","kana":"はじめまして。りんです。たいわんから きました","zh":"初次見面，我是小玲，從台灣來的。","highlights":[{"text":"台湾から来ました","kana":"たいわんから きました","zh":"從台灣來"}]},{"speaker":0,"jp":"そうですか。日本語が上手ですね。","kana":"そうですか。にほんごが じょうずですね","zh":"是嗎，你日語說得很好呢。","highlights":[{"text":"上手","kana":"じょうず","zh":"擅長、說得很好"}]},{"speaker":1,"jp":"ありがとうございます。まだ勉強中です。","kana":"ありがとうございます。まだ べんきょうちゅうです","zh":"謝謝，我還在學習中。","highlights":[{"text":"勉強中","kana":"べんきょうちゅう","zh":"學習中"}]},{"speaker":0,"jp":"いつ日本に来ましたか。","kana":"いつ にほんに きましたか","zh":"你什麼時候來日本的？","highlights":[{"text":"いつ","kana":"いつ","zh":"什麼時候"}]},{"speaker":1,"jp":"先月来ました。近くに住んでいます。","kana":"せんげつ きました。ちかくに すんでいます","zh":"上個月來的，住在附近。","highlights":[{"text":"近くに住んでいます","kana":"ちかくに すんでいます","zh":"住在附近"}]},{"speaker":0,"jp":"困ったことがあったら、声をかけてください。","kana":"こまったことが あったら、こえを かけてください","zh":"如果遇到困難，請跟我說。","highlights":[{"text":"困ったこと","kana":"こまったこと","zh":"困難的事"},{"text":"声をかけてください","kana":"こえを かけてください","zh":"請出聲告訴我"}]},{"speaker":1,"jp":"ありがとうございます。よろしくお願いします。","kana":"ありがとうございます。よろしく おねがいします","zh":"謝謝，請多指教。","highlights":[{"text":"よろしくお願いします","kana":"よろしく おねがいします","zh":"請多指教"}]}]},{"id":"life-supermarket","kind":"life","title":"在超市買東西","scene":"找牛奶和雞蛋，再到收銀台結帳","roles":["店員","客人"],"lines":[{"speaker":1,"jp":"すみません、牛乳はどこですか。","kana":"すみません、ぎゅうにゅうは どこですか","zh":"不好意思，牛奶在哪裡？","highlights":[{"text":"牛乳","kana":"ぎゅうにゅう","zh":"牛奶"}]},{"speaker":0,"jp":"あちらです。冷蔵庫の前です。","kana":"あちらです。れいぞうこの まえです","zh":"在那邊，冰箱前面。","highlights":[{"text":"冷蔵庫","kana":"れいぞうこ","zh":"冰箱"}]},{"speaker":1,"jp":"卵も欲しいです。","kana":"たまごも ほしいです","zh":"我也想要雞蛋。","highlights":[{"text":"欲しい","kana":"ほしい","zh":"想要"}]},{"speaker":0,"jp":"卵は牛乳の隣にあります。","kana":"たまごは ぎゅうにゅうの となりに あります","zh":"雞蛋在牛奶旁邊。","highlights":[{"text":"隣","kana":"となり","zh":"旁邊"}]},{"speaker":0,"jp":"いらっしゃいませ。袋は要りますか。","kana":"いらっしゃいませ。ふくろは いりますか","zh":"歡迎光臨，需要袋子嗎？","highlights":[{"text":"袋","kana":"ふくろ","zh":"袋子"}]},{"speaker":1,"jp":"はい、お願いします。全部でいくらですか。","kana":"はい、おねがいします。ぜんぶで いくらですか","zh":"好，麻煩了。總共多少錢？","highlights":[{"text":"全部で","kana":"ぜんぶで","zh":"總共"}]},{"speaker":0,"jp":"全部で八百五十円です。","kana":"ぜんぶで はっぴゃくごじゅうえんです","zh":"總共八百五十日圓。","highlights":[{"text":"八百五十円","kana":"はっぴゃくごじゅうえん","zh":"八百五十日圓"}]},{"speaker":1,"jp":"現金で払います。ありがとうございました。","kana":"げんきんで はらいます。ありがとうございました","zh":"我用現金付，謝謝。","highlights":[{"text":"現金で払います","kana":"げんきんで はらいます","zh":"用現金付"}]}]},{"id":"life-dinner","kind":"life","title":"家人一起吃晚餐","scene":"媽媽煮好晚餐，家人一起用餐","roles":["お母さん","子ども"],"lines":[{"speaker":0,"jp":"ご飯ができましたよ。手を洗ってください。","kana":"ごはんが できましたよ。てを あらってください","zh":"飯做好了，去洗手吧。","highlights":[{"text":"手を洗ってください","kana":"てを あらってください","zh":"請洗手"}]},{"speaker":1,"jp":"はい。今日の晩ご飯は何ですか。","kana":"はい。きょうの ばんごはんは なんですか","zh":"好，今天晚餐是什麼？","highlights":[{"text":"晩ご飯","kana":"ばんごはん","zh":"晚餐"}]},{"speaker":0,"jp":"魚と味噌汁とサラダです。","kana":"さかなと みそしると さらだです","zh":"魚、味噌湯和沙拉。","highlights":[{"text":"味噌汁","kana":"みそしる","zh":"味噌湯"}]},{"speaker":1,"jp":"わあ、おいしそう。いただきます。","kana":"わあ、おいしそう。いただきます","zh":"哇，看起來好好吃，我開動了。","highlights":[{"text":"おいしそう","kana":"おいしそう","zh":"看起來好吃"},{"text":"いただきます","kana":"いただきます","zh":"我開動了"}]},{"speaker":0,"jp":"野菜もたくさん食べてね。","kana":"やさいも たくさん たべてね","zh":"蔬菜也要多吃一點喔。","highlights":[{"text":"たくさん","kana":"たくさん","zh":"很多"}]},{"speaker":1,"jp":"うん。この魚、とてもおいしいです。","kana":"うん。この さかな、とても おいしいです","zh":"嗯，這魚非常好吃。","highlights":[{"text":"とても","kana":"とても","zh":"非常"}]},{"speaker":0,"jp":"よかった。おかわりは要りますか。","kana":"よかった。おかわりは いりますか","zh":"太好了，要再來一碗嗎？","highlights":[{"text":"おかわり","kana":"おかわり","zh":"再來一碗（添飯）"}]},{"speaker":1,"jp":"ありがとう。もうお腹がいっぱいです。ごちそうさまでした。","kana":"ありがとう。もう おなかが いっぱいです。ごちそうさまでした","zh":"謝謝，我已經吃飽了，謝謝招待。","highlights":[{"text":"お腹がいっぱい","kana":"おなかが いっぱい","zh":"吃飽了"},{"text":"ごちそうさまでした","kana":"ごちそうさまでした","zh":"謝謝招待"}]}]},{"id":"life-directions","kind":"life","title":"問路去車站","scene":"在路上向路人問車站怎麼走","roles":["リンさん","通行人"],"lines":[{"speaker":0,"jp":"すみません、駅はどこですか。","kana":"すみません、えきは どこですか","zh":"不好意思，車站在哪裡？","highlights":[{"text":"駅","kana":"えき","zh":"車站"}]},{"speaker":1,"jp":"この道をまっすぐ行ってください。","kana":"この みちを まっすぐ いってください","zh":"沿著這條路直走。","highlights":[{"text":"まっすぐ","kana":"まっすぐ","zh":"直直地、直走"}]},{"speaker":0,"jp":"まっすぐですね。どのくらいかかりますか。","kana":"まっすぐですね。どのくらい かかりますか","zh":"直走對吧，大概要多久？","highlights":[{"text":"どのくらいかかりますか","kana":"どのくらい かかりますか","zh":"大概要多久"}]},{"speaker":1,"jp":"歩いて五分ぐらいです。","kana":"あるいて ごふんぐらいです","zh":"走路大概五分鐘。","highlights":[{"text":"歩いて","kana":"あるいて","zh":"走路"},{"text":"五分ぐらい","kana":"ごふんぐらい","zh":"大概五分鐘"}]},{"speaker":0,"jp":"信号を渡りますか。","kana":"しんごうを わたりますか","zh":"要過紅綠燈嗎？","highlights":[{"text":"信号","kana":"しんごう","zh":"紅綠燈"}]},{"speaker":1,"jp":"はい、信号を渡って、右に曲がってください。","kana":"はい、しんごうを わたって、みぎに まがってください","zh":"對，過紅綠燈後右轉。","highlights":[{"text":"右に曲がってください","kana":"みぎに まがってください","zh":"請右轉"}]},{"speaker":0,"jp":"分かりました。ありがとうございます。","kana":"わかりました。ありがとうございます","zh":"我懂了，謝謝。","highlights":[{"text":"分かりました","kana":"わかりました","zh":"我懂了"}]},{"speaker":1,"jp":"気をつけて行ってくださいね。","kana":"きを つけて いってくださいね","zh":"路上小心喔。","highlights":[{"text":"気をつけて","kana":"きを つけて","zh":"小心、注意"}]}]},{"id":"life-doctor","kind":"life","title":"看醫生說症狀","scene":"感冒發燒，到診所看醫生","roles":["医者","患者"],"lines":[{"speaker":0,"jp":"今日はどうしましたか。","kana":"きょうは どうしましたか","zh":"今天怎麼了？","highlights":[{"text":"どうしましたか","kana":"どうしましたか","zh":"怎麼了"}]},{"speaker":1,"jp":"昨日から熱があります。頭も痛いです。","kana":"きのうから ねつが あります。あたまも いたいです","zh":"從昨天開始發燒，頭也痛。","highlights":[{"text":"熱があります","kana":"ねつが あります","zh":"發燒"},{"text":"頭も痛い","kana":"あたまも いたい","zh":"頭也痛"}]},{"speaker":0,"jp":"のどは痛いですか。","kana":"のどは いたいですか","zh":"喉嚨痛嗎？","highlights":[{"text":"のど","kana":"のど","zh":"喉嚨"}]},{"speaker":1,"jp":"少し痛いです。咳も出ます。","kana":"すこし いたいです。せきも でます","zh":"有一點痛，也會咳嗽。","highlights":[{"text":"咳","kana":"せき","zh":"咳嗽"}]},{"speaker":0,"jp":"口を開けてください。風邪ですね。","kana":"くちを あけてください。かぜですね","zh":"請張開嘴巴。是感冒呢。","highlights":[{"text":"風邪","kana":"かぜ","zh":"感冒"}]},{"speaker":1,"jp":"薬を飲んだほうがいいですか。","kana":"くすりを のんだほうが いいですか","zh":"需要吃藥嗎？","highlights":[{"text":"薬","kana":"くすり","zh":"藥"},{"text":"飲んだほうがいい","kana":"のんだほうが いい","zh":"最好吃（藥）"}]},{"speaker":0,"jp":"はい、この薬を一日三回飲んでください。","kana":"はい、この くすりを いちにち さんかい のんでください","zh":"對，這藥一天吃三次。","highlights":[{"text":"一日三回","kana":"いちにち さんかい","zh":"一天三次"}]},{"speaker":1,"jp":"分かりました。今日は早く寝ます。","kana":"わかりました。きょうは はやく ねます","zh":"好的，我今天早點睡。","highlights":[{"text":"早く寝ます","kana":"はやく ねます","zh":"早點睡"}]}]},{"id":"life-post","kind":"life","title":"在郵局寄包裹","scene":"把點心和書寄回台灣","roles":["郵便局員","客人"],"lines":[{"speaker":1,"jp":"すみません、この荷物を台湾に送りたいです。","kana":"すみません、この にもつを たいわんに おくりたいです","zh":"不好意思，我想把這個包裹寄到台灣。","highlights":[{"text":"荷物","kana":"にもつ","zh":"包裹、行李"},{"text":"送りたい","kana":"おくりたい","zh":"想寄"}]},{"speaker":0,"jp":"かしこまりました。中身は何ですか。","kana":"かしこまりました。なかみは なんですか","zh":"好的，裡面是什麼？","highlights":[{"text":"中身","kana":"なかみ","zh":"內容物"}]},{"speaker":1,"jp":"お菓子と本です。","kana":"おかしと ほんです","zh":"點心和書。","highlights":[{"text":"お菓子","kana":"おかし","zh":"點心"}]},{"speaker":0,"jp":"こちらに名前と住所を書いてください。","kana":"こちらに なまえと じゅうしょを かいてください","zh":"請在這裡寫名字和地址。","highlights":[{"text":"住所","kana":"じゅうしょ","zh":"地址"}]},{"speaker":1,"jp":"書きました。料金はいくらですか。","kana":"かきました。りょうきんは いくらですか","zh":"寫好了，費用多少？","highlights":[{"text":"料金","kana":"りょうきん","zh":"費用"}]},{"speaker":0,"jp":"二千円です。一週間ぐらいで届きます。","kana":"にせんえんです。いっしゅうかんぐらいで とどきます","zh":"兩千日圓，大概一週會送到。","highlights":[{"text":"届きます","kana":"とどきます","zh":"送達"}]},{"speaker":1,"jp":"分かりました。お願いします。","kana":"わかりました。おねがいします","zh":"好的，麻煩了。","highlights":[{"text":"お願いします","kana":"おねがいします","zh":"麻煩了、拜託"}]},{"speaker":0,"jp":"ありがとうございました。控えをどうぞ。","kana":"ありがとうございました。ひかえを どうぞ","zh":"謝謝，這是您的存根。","highlights":[{"text":"控え","kana":"ひかえ","zh":"存根、副本"}]}]},{"id":"travel-airport","kind":"travel","title":"機場報到櫃台","scene":"託運行李、選座位、確認登機門","roles":["地上係員","旅客"],"lines":[{"speaker":0,"jp":"おはようございます。パスポートを見せてください。","kana":"おはようございます。ぱすぽーとを みせてください","zh":"早安，請出示護照。","highlights":[{"text":"パスポート","kana":"ぱすぽーと","zh":"護照"}]},{"speaker":1,"jp":"はい、どうぞ。チェックインをお願いします。","kana":"はい、どうぞ。ちぇっくいんを おねがいします","zh":"好的，給您。我要辦登機手續。","highlights":[{"text":"チェックイン","kana":"ちぇっくいん","zh":"登機手續"}]},{"speaker":0,"jp":"荷物は預けますか。","kana":"にもつは あずけますか","zh":"行李要託運嗎？","highlights":[{"text":"預けますか","kana":"あずけますか","zh":"要託運（寄放）嗎"}]},{"speaker":1,"jp":"はい、スーツケースを一つ預けます。","kana":"はい、すーつけーすを ひとつ あずけます","zh":"對，託運一個行李箱。","highlights":[{"text":"スーツケース","kana":"すーつけーす","zh":"行李箱"}]},{"speaker":0,"jp":"席は窓側と通路側、どちらがいいですか。","kana":"せきは まどがわと つうろがわ、どちらが いいですか","zh":"座位要靠窗還是靠走道？","highlights":[{"text":"窓側","kana":"まどがわ","zh":"靠窗"},{"text":"通路側","kana":"つうろがわ","zh":"靠走道"}]},{"speaker":1,"jp":"窓側をお願いします。","kana":"まどがわを おねがいします","zh":"靠窗，謝謝。","highlights":[{"text":"窓側","kana":"まどがわ","zh":"靠窗"}]},{"speaker":0,"jp":"搭乗口は十五番です。九時までに来てください。","kana":"とうじょうぐちは じゅうごばんです。くじまでに きてください","zh":"登機門是15號，請九點前到。","highlights":[{"text":"搭乗口","kana":"とうじょうぐち","zh":"登機門"},{"text":"九時までに","kana":"くじまでに","zh":"九點之前"}]},{"speaker":1,"jp":"分かりました。ありがとうございます。","kana":"わかりました。ありがとうございます","zh":"好的，謝謝。","highlights":[{"text":"分かりました","kana":"わかりました","zh":"我懂了"}]}]},{"id":"travel-hotel","kind":"travel","title":"飯店辦理入住","scene":"確認早餐、Wi-Fi 與退房時間","roles":["フロント","旅客"],"lines":[{"speaker":1,"jp":"こんばんは。予約をしています。リンです。","kana":"こんばんは。よやくを しています。りんです","zh":"晚上好，我有預約，我是小玲。","highlights":[{"text":"予約をしています","kana":"よやくを しています","zh":"我有預約"}]},{"speaker":0,"jp":"リン様ですね。お部屋は五階の五〇三号室です。","kana":"りんさまですね。おへやは ごかいの ごーれいさんごうしつです","zh":"林小姐對吧，房間在五樓503號房。","highlights":[{"text":"五階","kana":"ごかい","zh":"五樓"}]},{"speaker":1,"jp":"朝食は何時からですか。","kana":"ちょうしょくは なんじからですか","zh":"早餐幾點開始？","highlights":[{"text":"朝食","kana":"ちょうしょく","zh":"早餐"}]},{"speaker":0,"jp":"七時から九時まで、一階のレストランです。","kana":"しちじから くじまで、いっかいの れすとらんです","zh":"七點到九點，在一樓餐廳。","highlights":[{"text":"一階","kana":"いっかい","zh":"一樓"}]},{"speaker":1,"jp":"Wi-Fiのパスワードを教えてください。","kana":"わいふぁいの ぱすわーどを おしえてください","zh":"請告訴我 Wi-Fi 密碼。","highlights":[{"text":"パスワード","kana":"ぱすわーど","zh":"密碼"},{"text":"教えてください","kana":"おしえてください","zh":"請告訴我"}]},{"speaker":0,"jp":"カードに書いてあります。チェックアウトは十一時です。","kana":"かーどに かいてあります。ちぇっくあうとは じゅういちじです","zh":"寫在卡片上，退房是十一點。","highlights":[{"text":"チェックアウト","kana":"ちぇっくあうと","zh":"退房"}]},{"speaker":1,"jp":"荷物を明日まで預かってもらえますか。","kana":"にもつを あしたまで あずかってもらえますか","zh":"行李可以寄放到明天嗎？","highlights":[{"text":"預かってもらえますか","kana":"あずかってもらえますか","zh":"可以請您保管嗎"}]},{"speaker":0,"jp":"はい、大丈夫です。ごゆっくりどうぞ。","kana":"はい、だいじょうぶです。ごゆっくり どうぞ","zh":"可以，沒問題，請好好休息。","highlights":[{"text":"ごゆっくりどうぞ","kana":"ごゆっくり どうぞ","zh":"請慢慢休息、請放鬆"}]}]},{"id":"travel-restaurant","kind":"travel","title":"餐廳點餐","scene":"兩人用餐，問推薦菜色並結帳","roles":["店員","客人"],"lines":[{"speaker":0,"jp":"いらっしゃいませ。何名様ですか。","kana":"いらっしゃいませ。なんめいさまですか","zh":"歡迎光臨，請問幾位？","highlights":[{"text":"何名様","kana":"なんめいさま","zh":"幾位（敬語）"}]},{"speaker":1,"jp":"二人です。窓側の席はありますか。","kana":"ふたりです。まどがわの せきは ありますか","zh":"兩位，有靠窗的座位嗎？","highlights":[{"text":"二人","kana":"ふたり","zh":"兩個人"}]},{"speaker":0,"jp":"はい、こちらへどうぞ。メニューです。","kana":"はい、こちらへ どうぞ。めにゅーです","zh":"有，請往這邊，這是菜單。","highlights":[{"text":"こちらへどうぞ","kana":"こちらへ どうぞ","zh":"請往這邊"}]},{"speaker":1,"jp":"おすすめは何ですか。","kana":"おすすめは なんですか","zh":"有什麼推薦的？","highlights":[{"text":"おすすめ","kana":"おすすめ","zh":"推薦"}]},{"speaker":0,"jp":"今日は焼き魚定食がおすすめです。","kana":"きょうは やきざかなていしょくが おすすめです","zh":"今天推薦烤魚定食。","highlights":[{"text":"焼き魚定食","kana":"やきざかなていしょく","zh":"烤魚定食"}]},{"speaker":1,"jp":"それを二つください。辛くないですか。","kana":"それを ふたつ ください。からくないですか","zh":"請給我兩份，會辣嗎？","highlights":[{"text":"辛くない","kana":"からくない","zh":"不辣"}]},{"speaker":0,"jp":"辛くないです。飲み物はいかがですか。","kana":"からくないです。のみものは いかがですか","zh":"不辣，飲料要什麼呢？","highlights":[{"text":"飲み物","kana":"のみもの","zh":"飲料"},{"text":"いかがですか","kana":"いかがですか","zh":"要不要…呢（敬語）"}]},{"speaker":1,"jp":"お茶を二つお願いします。","kana":"おちゃを ふたつ おねがいします","zh":"兩杯茶，謝謝。","highlights":[{"text":"お茶","kana":"おちゃ","zh":"茶"}]},{"speaker":0,"jp":"かしこまりました。少々お待ちください。","kana":"かしこまりました。しょうしょう おまちください","zh":"好的，請稍等。","highlights":[{"text":"少々お待ちください","kana":"しょうしょう おまちください","zh":"請稍等"}]},{"speaker":1,"jp":"お会計をお願いします。カードで払えますか。","kana":"おかいけいを おねがいします。かーどで はらえますか","zh":"（用餐後）請結帳，可以刷卡嗎？","highlights":[{"text":"お会計","kana":"おかいけい","zh":"結帳"},{"text":"カードで払えますか","kana":"かーどで はらえますか","zh":"可以刷卡嗎"}]}]},{"id":"travel-train","kind":"travel","title":"在車站買票","scene":"問往京都的電車月台與時間","roles":["駅員","旅客"],"lines":[{"speaker":1,"jp":"すみません、京都へ行きたいです。切符はどこで買えますか。","kana":"すみません、きょうとへ いきたいです。きっぷは どこで かえますか","zh":"不好意思，我想去京都，票在哪裡買？","highlights":[{"text":"切符","kana":"きっぷ","zh":"車票"}]},{"speaker":0,"jp":"あの券売機で買えます。","kana":"あの けんばいきで かえます","zh":"在那台售票機買。","highlights":[{"text":"券売機","kana":"けんばいき","zh":"售票機"}]},{"speaker":1,"jp":"ICカードも使えますか。","kana":"あいしーかーども つかえますか","zh":"也可以用 IC 卡嗎？","highlights":[{"text":"使えますか","kana":"つかえますか","zh":"可以使用嗎"}]},{"speaker":0,"jp":"はい、使えます。京都行きは三番線です。","kana":"はい、つかえます。きょうとゆきは さんばんせんです","zh":"可以，往京都的車在3號月台。","highlights":[{"text":"三番線","kana":"さんばんせん","zh":"3號月台（線）"}]},{"speaker":1,"jp":"次の電車は何時ですか。","kana":"つぎの でんしゃは なんじですか","zh":"下一班電車幾點？","highlights":[{"text":"次の電車","kana":"つぎの でんしゃ","zh":"下一班電車"}]},{"speaker":0,"jp":"十時十五分です。乗り換えはありません。","kana":"じゅうじ じゅうごふんです。のりかえは ありません","zh":"十點十五分，不用轉乘。","highlights":[{"text":"乗り換え","kana":"のりかえ","zh":"轉乘"}]},{"speaker":1,"jp":"よかった。どのくらいかかりますか。","kana":"よかった。どのくらい かかりますか","zh":"太好了，大概要多久？","highlights":[{"text":"どのくらいかかりますか","kana":"どのくらい かかりますか","zh":"大概要多久"}]},{"speaker":0,"jp":"四十分ぐらいです。気をつけて行ってらっしゃい。","kana":"よんじゅっぷんぐらいです。きを つけて いってらっしゃい","zh":"大概四十分鐘，路上小心。","highlights":[{"text":"四十分ぐらい","kana":"よんじゅっぷんぐらい","zh":"大概四十分鐘"}]}]},{"id":"travel-shopping","kind":"travel","title":"購物試穿與免稅","scene":"試穿襯衫、換尺寸、辦免稅","roles":["店員","客人"],"lines":[{"speaker":0,"jp":"いらっしゃいませ。何かお探しですか。","kana":"いらっしゃいませ。なにか おさがしですか","zh":"歡迎光臨，在找什麼嗎？","highlights":[{"text":"お探しですか","kana":"おさがしですか","zh":"在找…嗎（敬語）"}]},{"speaker":1,"jp":"このシャツを見せてください。試着できますか。","kana":"この しゃつを みせてください。しちゃく できますか","zh":"請讓我看這件襯衫，可以試穿嗎？","highlights":[{"text":"試着","kana":"しちゃく","zh":"試穿"}]},{"speaker":0,"jp":"はい、試着室はあちらです。","kana":"はい、しちゃくしつは あちらです","zh":"可以，試衣間在那邊。","highlights":[{"text":"試着室","kana":"しちゃくしつ","zh":"試衣間"}]},{"speaker":1,"jp":"少し大きいです。もっと小さいサイズはありますか。","kana":"すこし おおきいです。もっと ちいさい さいずは ありますか","zh":"有點大，有更小的尺寸嗎？","highlights":[{"text":"もっと小さい","kana":"もっと ちいさい","zh":"更小的"},{"text":"サイズ","kana":"さいず","zh":"尺寸"}]},{"speaker":0,"jp":"はい、こちらはいかがですか。","kana":"はい、こちらは いかがですか","zh":"有，這件如何？","highlights":[{"text":"いかがですか","kana":"いかがですか","zh":"如何呢（敬語）"}]},{"speaker":1,"jp":"ちょうどいいです。これにします。免税できますか。","kana":"ちょうど いいです。これに します。めんぜい できますか","zh":"剛剛好，我要這件，可以免稅嗎？","highlights":[{"text":"ちょうどいい","kana":"ちょうど いい","zh":"剛剛好"},{"text":"これにします","kana":"これに します","zh":"我要這個"},{"text":"免税","kana":"めんぜい","zh":"免稅"}]},{"speaker":0,"jp":"はい、パスポートを見せてください。","kana":"はい、ぱすぽーとを みせてください","zh":"可以，請出示護照。","highlights":[{"text":"パスポート","kana":"ぱすぽーと","zh":"護照"}]},{"speaker":1,"jp":"はい、どうぞ。プレゼント用に包んでください。","kana":"はい、どうぞ。ぷれぜんとように つつんでください","zh":"好的，給您，請包裝成禮物。","highlights":[{"text":"プレゼント用に包んでください","kana":"ぷれぜんとように つつんでください","zh":"請包裝成禮物"}]}]},{"id":"travel-emergency","kind":"travel","title":"護照遺失求助","scene":"在電車上弄丟護照，向警察求助","roles":["警察官","旅客"],"lines":[{"speaker":1,"jp":"すみません、助けてください。パスポートをなくしました。","kana":"すみません、たすけてください。ぱすぽーとを なくしました","zh":"不好意思，請幫幫我，我的護照不見了。","highlights":[{"text":"助けてください","kana":"たすけてください","zh":"請幫幫我"},{"text":"なくしました","kana":"なくしました","zh":"弄丟了"}]},{"speaker":0,"jp":"落ち着いてください。どこでなくしましたか。","kana":"おちついてください。どこで なくしましたか","zh":"請冷靜，在哪裡弄丟的？","highlights":[{"text":"落ち着いてください","kana":"おちついてください","zh":"請冷靜"}]},{"speaker":1,"jp":"電車の中だと思います。新宿駅で降りました。","kana":"でんしゃの なかだと おもいます。しんじゅくえきで おりました","zh":"我想是在電車上，我在新宿站下車。","highlights":[{"text":"だと思います","kana":"だと おもいます","zh":"我覺得是…"},{"text":"降りました","kana":"おりました","zh":"下車了"}]},{"speaker":0,"jp":"名前と電話番号を教えてください。","kana":"なまえと でんわばんごうを おしえてください","zh":"請告訴我姓名和電話號碼。","highlights":[{"text":"電話番号","kana":"でんわばんごう","zh":"電話號碼"}]},{"speaker":1,"jp":"リンです。番号は090-1234-5678です。","kana":"りんです。ばんごうは ぜろきゅうぜろ の いちにさんよん の ごーろくななはちです","zh":"我是小玲，號碼是090-1234-5678。","highlights":[{"text":"番号","kana":"ばんごう","zh":"號碼"}]},{"speaker":0,"jp":"駅に電話して確認します。少し待ってください。","kana":"えきに でんわして かくにんします。すこし まってください","zh":"我打電話到車站確認，請稍等。","highlights":[{"text":"確認します","kana":"かくにんします","zh":"確認"}]},{"speaker":1,"jp":"ありがとうございます。中国語が話せる人はいますか。","kana":"ありがとうございます。ちゅうごくごが はなせる ひとは いますか","zh":"謝謝，有人會說中文嗎？","highlights":[{"text":"中国語が話せる人","kana":"ちゅうごくごが はなせる ひと","zh":"會說中文的人"}]},{"speaker":0,"jp":"はい、通訳を呼びます。安心してください。","kana":"はい、つうやくを よびます。あんしんしてください","zh":"有，我叫翻譯來，請放心。","highlights":[{"text":"通訳","kana":"つうやく","zh":"翻譯（口譯）"},{"text":"安心してください","kana":"あんしんしてください","zh":"請放心"}]}]}],"songs":[{"id":"zousan","title":"ぞうさん","kana":"ぞうさん","zh":"大象","cat":"動物","lines":[],"vocab":[{"text":"鼻","kana":"はな","zh":"鼻子"},{"text":"長い","kana":"ながい","zh":"長的"}],"pd":false},{"id":"tulip","title":"チューリップ","kana":"ちゅーりっぷ","zh":"鬱金香","cat":"自然季節","lines":[],"vocab":[{"text":"咲いた","kana":"さいた","zh":"開花了"},{"text":"並んだ","kana":"ならんだ","zh":"排成一列"}],"pd":false},{"id":"chouchou","title":"ちょうちょう","kana":"ちょうちょう","zh":"蝴蝶","cat":"動物","lines":[{"jp":"ちょうちょう ちょうちょう","kana":"ちょうちょう ちょうちょう","zh":"蝴蝶、蝴蝶"},{"jp":"菜の葉に止まれ","kana":"なのはに とまれ","zh":"停在油菜葉上吧"},{"jp":"菜の葉に飽いたら","kana":"なのはに あいたら","zh":"在油菜葉上玩膩了"},{"jp":"桜に止まれ","kana":"さくらに とまれ","zh":"就停到櫻花上吧"}],"vocab":[{"text":"止まれ","kana":"とまれ","zh":"停下來"},{"text":"桜","kana":"さくら","zh":"櫻花"}],"pd":true},{"id":"kaeru","title":"かえるの合唱","kana":"かえるの がっしょう","zh":"青蛙合唱團","cat":"動物","lines":[],"vocab":[{"text":"かえる","kana":"かえる","zh":"青蛙"},{"text":"聞こえてくる","kana":"きこえてくる","zh":"聽得見、傳來"}],"pd":false},{"id":"shabondama","title":"しゃぼん玉","kana":"しゃぼんだま","zh":"肥皂泡泡","cat":"生活遊び","lines":[{"jp":"しゃぼん玉飛んだ","kana":"しゃぼんだま とんだ","zh":"肥皂泡泡飛起來了"},{"jp":"屋根まで飛んだ","kana":"やねまで とんだ","zh":"飛到屋頂上了"},{"jp":"屋根まで飛んで","kana":"やねまで とんで","zh":"飛到屋頂之後"},{"jp":"壊れて消えた","kana":"こわれて きえた","zh":"破掉消失了"}],"vocab":[{"text":"屋根","kana":"やね","zh":"屋頂"},{"text":"消えた","kana":"きえた","zh":"消失了"}],"pd":true},{"id":"furusato","title":"ふるさと","kana":"ふるさと","zh":"故鄉","cat":"故鄉唱歌","lines":[{"jp":"兎追いし彼山","kana":"うさぎ おいし かのやま","zh":"追著兔子的那座山"},{"jp":"小鮒釣りし彼川","kana":"こぶな つりし かの かわ","zh":"釣小鯽魚的那條河"},{"jp":"夢は今も巡りて","kana":"ゆめは いまも めぐりて","zh":"夢境至今仍縈繞"},{"jp":"忘れ難き故郷","kana":"わすれがたき ふるさと","zh":"難以忘懷的故鄉"}],"vocab":[{"text":"兎","kana":"うさぎ","zh":"兔子"},{"text":"故郷","kana":"ふるさと","zh":"故鄉"}],"pd":true},{"id":"sakura","title":"さくら さくら","kana":"さくら さくら","zh":"櫻花櫻花","cat":"自然季節","lines":[{"jp":"さくら さくら","kana":"さくら さくら","zh":"櫻花、櫻花"},{"jp":"野山も里も","kana":"のやまも さとも","zh":"原野、山丘與村莊"},{"jp":"見渡す限り","kana":"みわたす かぎり","zh":"放眼望去盡是"},{"jp":"霞か雲か","kana":"かすみか くもか","zh":"是霞、還是雲呢"}],"vocab":[{"text":"野山","kana":"のやま","zh":"原野與山"},{"text":"霞","kana":"かすみ","zh":"春霞"}],"pd":true},{"id":"akatombo","title":"赤とんぼ","kana":"あかとんぼ","zh":"紅蜻蜓","cat":"自然季節","lines":[{"jp":"夕焼け小焼けの","kana":"ゆうやけ こやけの","zh":"在晚霞映照的"},{"jp":"赤とんぼ","kana":"あかとんぼ","zh":"紅蜻蜓呀"},{"jp":"負われて見たのは","kana":"おわれて みたのは","zh":"被背著時看見的"},{"jp":"いつの日か","kana":"いつの ひか","zh":"是哪一天呢"}],"vocab":[{"text":"夕焼け","kana":"ゆうやけ","zh":"晚霞"},{"text":"赤とんぼ","kana":"あかとんぼ","zh":"紅蜻蜓"}],"pd":true},{"id":"donguri","title":"どんぐりころころ","kana":"どんぐり ころころ","zh":"橡實滾呀滾","cat":"自然季節","lines":[{"jp":"どんぐりころころ どんぶりこ","kana":"どんぐり ころころ どんぶりこ","zh":"橡實滾呀滾，撲通掉進水裡"},{"jp":"お池にはまって さあ大変","kana":"おいけに はまって さあ たいへん","zh":"掉進池塘裡，哎呀不得了"},{"jp":"どじょうが出て来て こんにちは","kana":"どじょうが でてきて こんにちは","zh":"泥鰍游出來打招呼：你好"},{"jp":"坊ちゃん一緒に 遊びましょう","kana":"ぼっちゃん いっしょに あそびましょう","zh":"小少爺，一起來玩吧"}],"vocab":[{"text":"どんぐり","kana":"どんぐり","zh":"橡實"},{"text":"池","kana":"いけ","zh":"池塘"}],"pd":true},{"id":"kuri","title":"大きな栗の木の下で","kana":"おおきな くりの きの したで","zh":"在大栗子樹下","cat":"生活遊び","lines":[],"vocab":[{"text":"栗","kana":"くり","zh":"栗子"},{"text":"仲良く","kana":"なかよく","zh":"和睦地、開心地"}],"pd":false},{"id":"katatsumuri","title":"かたつむり","kana":"かたつむり","zh":"蝸牛","cat":"動物","lines":[{"jp":"でんでん虫々 かたつむり","kana":"でんでん むしむし かたつむり","zh":"蝸牛、蝸牛"},{"jp":"お前の頭は どこにある","kana":"おまえの あたまは どこに ある","zh":"你的頭在哪裡呀"},{"jp":"角出せ 槍出せ","kana":"つの だせ やり だせ","zh":"伸出觸角、伸出長槍"},{"jp":"頭出せ","kana":"あたま だせ","zh":"把頭伸出來"}],"vocab":[{"text":"頭","kana":"あたま","zh":"頭"},{"text":"角","kana":"つの","zh":"觸角"}],"pd":true},{"id":"medaka","title":"めだかの学校","kana":"めだかの がっこう","zh":"鱂魚學校","cat":"動物","lines":[],"vocab":[{"text":"学校","kana":"がっこう","zh":"學校"},{"text":"川","kana":"かわ","zh":"河流"}],"pd":false},{"id":"inu","title":"いぬのおまわりさん","kana":"いぬの おまわりさん","zh":"狗狗警察","cat":"動物","lines":[],"vocab":[{"text":"迷子","kana":"まいご","zh":"迷路的孩子"},{"text":"子猫","kana":"こねこ","zh":"小貓"}],"pd":false},{"id":"kotori","title":"ことりのうた","kana":"ことりの うた","zh":"小鳥之歌","cat":"動物","lines":[],"vocab":[{"text":"小鳥","kana":"ことり","zh":"小鳥"},{"text":"歌","kana":"うた","zh":"歌"}],"pd":false},{"id":"aiai","title":"アイアイ","kana":"あいあい","zh":"指猴阿伊阿伊","cat":"動物","lines":[],"vocab":[{"text":"お猿さん","kana":"おさるさん","zh":"猴子"},{"text":"南の島","kana":"みなみの しま","zh":"南方的島"}],"pd":false},{"id":"genkotsu","title":"げんこつやまのたぬきさん","kana":"げんこつやまの たぬきさん","zh":"拳頭山上的狸貓","cat":"動物","lines":[{"jp":"げんこつ山の たぬきさん","kana":"げんこつやまの たぬきさん","zh":"拳頭山上的狸貓先生"},{"jp":"おっぱい飲んで ねんねして","kana":"おっぱい のんで ねんねして","zh":"喝了奶、睡著了"},{"jp":"抱っこして おんぶして","kana":"だっこして おんぶして","zh":"抱一抱、背一背"},{"jp":"また明日","kana":"また あした","zh":"明天見"}],"vocab":[{"text":"たぬき","kana":"たぬき","zh":"狸貓"},{"text":"明日","kana":"あした","zh":"明天"}],"pd":true},{"id":"kobuta","title":"こぶたぬきつねねこ","kana":"こぶた ぬきつね ねこ","zh":"小豬狸貓狐狸貓咪","cat":"動物","lines":[],"vocab":[{"text":"こぶた","kana":"こぶた","zh":"小豬"},{"text":"きつね","kana":"きつね","zh":"狐狸"}],"pd":false},{"id":"yagi","title":"やぎさんゆうびん","kana":"やぎさん ゆうびん","zh":"山羊郵差","cat":"動物","lines":[],"vocab":[{"text":"山羊","kana":"やぎ","zh":"山羊"},{"text":"手紙","kana":"てがみ","zh":"信"}],"pd":false},{"id":"osaru","title":"おさるのかごや","kana":"おさるの かごや","zh":"猴子的轎夫","cat":"動物","lines":[],"vocab":[{"text":"山道","kana":"やまみち","zh":"山路"},{"text":"提灯","kana":"ちょうちん","zh":"燈籠"}],"pd":false},{"id":"mori","title":"もりのくまさん","kana":"もりの くまさん","zh":"森林裡的熊先生","cat":"動物","lines":[],"vocab":[{"text":"森","kana":"もり","zh":"森林"},{"text":"出会った","kana":"であった","zh":"遇見了"}],"pd":false},{"id":"harukita","title":"春が来た","kana":"はるが きた","zh":"春天來了","cat":"自然季節","lines":[{"jp":"春が来た 春が来た","kana":"はるが きた はるが きた","zh":"春天來了、春天來了"},{"jp":"どこに来た","kana":"どこに きた","zh":"來到哪裡了呢"},{"jp":"山に来た 里に来た","kana":"やまに きた さとに きた","zh":"來到山上、來到村莊"},{"jp":"野にも来た","kana":"のにも きた","zh":"也來到原野了"}],"vocab":[{"text":"春","kana":"はる","zh":"春天"},{"text":"山","kana":"やま","zh":"山"}],"pd":true},{"id":"haruogawa","title":"春の小川","kana":"はるの おがわ","zh":"春日小溪","cat":"自然季節","lines":[],"vocab":[{"text":"小川","kana":"おがわ","zh":"小溪"},{"text":"花","kana":"はな","zh":"花"}],"pd":false},{"id":"oborozukiyo","title":"朧月夜","kana":"おぼろづきよ","zh":"朧月夜","cat":"自然季節","lines":[{"jp":"菜の花畠に 入り日薄れ","kana":"なのはなばたけに いりひ うすれ","zh":"油菜花田上，夕陽漸淡"},{"jp":"見渡す山の端 霞ふかし","kana":"みわたす やまの は かすみ ふかし","zh":"遠望山稜，霞氣深深"},{"jp":"春風そよ吹く 空を見れば","kana":"はるかぜ そよふく そらを みれば","zh":"仰望春風輕拂的天空"},{"jp":"夕月かかりて におい淡し","kana":"ゆうづき かかりて におい あわし","zh":"夕月高掛，氣息淡淡"}],"vocab":[{"text":"菜の花","kana":"なのはな","zh":"油菜花"},{"text":"春風","kana":"はるかぜ","zh":"春風"}],"pd":true},{"id":"natsu","title":"夏は来ぬ","kana":"なつは きぬ","zh":"夏天來了","cat":"自然季節","lines":[{"jp":"卯の花の におう垣根に","kana":"うのはなの におう かきねに","zh":"在散發香氣的卯花籬笆邊"},{"jp":"時鳥 早も来鳴きて","kana":"ほととぎす はやも きなきて","zh":"杜鵑鳥早已飛來鳴叫"},{"jp":"忍び音もらす 夏は来ぬ","kana":"しのびね もらす なつは きぬ","zh":"漏出細細的鳴聲，夏天來了"},{"jp":"忍び音もらす 夏は来ぬ","kana":"しのびね もらす なつは きぬ","zh":"漏出細細的鳴聲，夏天來了"}],"vocab":[{"text":"夏","kana":"なつ","zh":"夏天"},{"text":"時鳥","kana":"ほととぎす","zh":"杜鵑鳥"}],"pd":true},{"id":"umi","title":"海","kana":"うみ","zh":"大海","cat":"自然季節","lines":[{"jp":"松原遠く 消ゆるところ","kana":"まつばら とおく きゆるところ","zh":"松林遠去消失之處"},{"jp":"白帆の影は 浮かぶ","kana":"しらほの かげは うかぶ","zh":"浮現著白帆的影子"},{"jp":"干網浜に 高くして","kana":"ほしあみ はまに たかくして","zh":"漁網高高晾在海濱"},{"jp":"鷗は低く 波に飛ぶ","kana":"かもめは ひくく なみに とぶ","zh":"海鷗低低地飛過波浪"}],"vocab":[{"text":"白帆","kana":"しらほ","zh":"白帆"},{"text":"鷗","kana":"かもめ","zh":"海鷗"}],"pd":true},{"id":"yuyake","title":"夕焼け小焼け","kana":"ゆうやけ こやけ","zh":"晚霞","cat":"自然季節","lines":[{"jp":"夕焼け小焼けで 日が暮れて","kana":"ゆうやけ こやけで ひが くれて","zh":"晚霞滿天，太陽下山了"},{"jp":"山のお寺の 鐘が鳴る","kana":"やまの おてらの かねが なる","zh":"山上寺廟的鐘聲響起"},{"jp":"お手々つないで 皆帰ろう","kana":"おてて つないで みな かえろう","zh":"手牽著手，大家回家吧"},{"jp":"烏と一緒に 帰りましょう","kana":"からすと いっしょに かえりましょう","zh":"和烏鴉一起回家吧"}],"vocab":[{"text":"お寺","kana":"おてら","zh":"寺廟"},{"text":"鐘","kana":"かね","zh":"鐘"}],"pd":true},{"id":"momiji","title":"紅葉","kana":"もみじ","zh":"紅葉","cat":"自然季節","lines":[{"jp":"秋の夕日に 照る山紅葉","kana":"あきの ゆうひに てる やまもみじ","zh":"秋日夕陽映照著山上的紅葉"},{"jp":"濃いも薄いも 数ある中に","kana":"こいも うすいも かずある なかに","zh":"在深深淺淺眾多色彩之中"},{"jp":"松を彩る 楓や蔦は","kana":"まつを いろどる かえでや つたは","zh":"為松樹添彩的楓與藤蔓"},{"jp":"山のふもとの 裾模様","kana":"やまの ふもとの すそもよう","zh":"是山腳下美麗的裙襬花紋"}],"vocab":[{"text":"秋","kana":"あき","zh":"秋天"},{"text":"紅葉","kana":"もみじ","zh":"紅葉"}],"pd":true},{"id":"mushi","title":"虫の声","kana":"むしの こえ","zh":"蟲鳴","cat":"自然季節","lines":[{"jp":"あれ松虫が 鳴いている","kana":"あれ まつむしが ないている","zh":"聽，松蟲在鳴叫"},{"jp":"チンチロチンチロ チンチロリン","kana":"ちんちろ ちんちろ ちんちろりん","zh":"唧唧唧唧、唧唧鈴"},{"jp":"あれ鈴虫も 鳴き出した","kana":"あれ すずむしも なきだした","zh":"聽，鈴蟲也開始鳴叫了"},{"jp":"リンリンリンリン リーンリン","kana":"りんりん りんりん りーんりん","zh":"鈴鈴鈴鈴、鈴——鈴"}],"vocab":[{"text":"虫","kana":"むし","zh":"蟲"},{"text":"声","kana":"こえ","zh":"聲音"}],"pd":true},{"id":"satoaki","title":"里の秋","kana":"さとの あき","zh":"故鄉的秋天","cat":"自然季節","lines":[],"vocab":[{"text":"静か","kana":"しずか","zh":"安靜"},{"text":"栗の実","kana":"くりの み","zh":"栗子"}],"pd":false},{"id":"fuyu","title":"冬景色","kana":"ふゆげしき","zh":"冬日景色","cat":"自然季節","lines":[{"jp":"さ霧消ゆる 湊江の","kana":"さぎり きゆる みなとえの","zh":"薄霧消散的港口江面"},{"jp":"舟に白し 朝の霜","kana":"ふねに しろし あさの しも","zh":"船上白白的是清晨的霜"},{"jp":"ただ水鳥の 声はして","kana":"ただ みずとりの こえは して","zh":"只聽見水鳥的叫聲"},{"jp":"いまだ覚めず 岸の家","kana":"いまだ さめず きしの いえ","zh":"岸邊的房子還未醒來"}],"vocab":[{"text":"冬","kana":"ふゆ","zh":"冬天"},{"text":"霜","kana":"しも","zh":"霜"}],"pd":true},{"id":"yuki","title":"雪","kana":"ゆき","zh":"雪","cat":"自然季節","lines":[{"jp":"雪やこんこ 霰やこんこ","kana":"ゆきや こんこ あられや こんこ","zh":"下雪啦、下冰霰啦"},{"jp":"降っては降っては ずんずん積もる","kana":"ふっては ふっては ずんずん つもる","zh":"下呀下呀，越積越厚"},{"jp":"山も野原も 綿帽子かぶり","kana":"やまも のはらも わたぼうし かぶり","zh":"山和原野都戴上棉帽子"},{"jp":"枯れ木残らず 花が咲く","kana":"かれき のこらず はなが さく","zh":"枯樹上也都開滿了花"}],"vocab":[{"text":"雪","kana":"ゆき","zh":"雪"},{"text":"積もる","kana":"つもる","zh":"堆積"}],"pd":true},{"id":"chatsumi","title":"茶摘み","kana":"ちゃつみ","zh":"採茶","cat":"自然季節","lines":[{"jp":"夏も近づく 八十八夜","kana":"なつも ちかづく はちじゅうはちや","zh":"夏天將近的八十八夜"},{"jp":"野にも山にも 若葉が茂る","kana":"のにも やまにも わかばが しげる","zh":"原野和山上嫩葉茂盛"},{"jp":"あれに見えるは 茶摘みじゃないか","kana":"あれに みえるは ちゃつみじゃ ないか","zh":"那邊看見的是在採茶吧"},{"jp":"茜襷に 菅の笠","kana":"あかねだすきに すげの かさ","zh":"繫著茜紅襷、戴著菅草笠"}],"vocab":[{"text":"若葉","kana":"わかば","zh":"嫩葉"},{"text":"茶摘み","kana":"ちゃつみ","zh":"採茶"}],"pd":true},{"id":"koinobori","title":"鯉のぼり","kana":"こいのぼり","zh":"鯉魚旗","cat":"自然季節","lines":[{"jp":"甍の波と 雲の波","kana":"いらかの なみと くもの なみ","zh":"屋瓦的波浪與雲的波浪"},{"jp":"重なる波の 中空を","kana":"かさなる なみの なかぞらを","zh":"在層層波浪之間的天空"},{"jp":"橘薫る 朝風に","kana":"たちばな かおる あさかぜに","zh":"在橘香飄散的晨風中"},{"jp":"高く泳ぐや 鯉のぼり","kana":"たかく およぐや こいのぼり","zh":"鯉魚旗高高地游著"}],"vocab":[{"text":"雲","kana":"くも","zh":"雲"},{"text":"朝風","kana":"あさかぜ","zh":"晨風"}],"pd":true},{"id":"tanabata","title":"たなばたさま","kana":"たなばたさま","zh":"七夕","cat":"自然季節","lines":[],"vocab":[{"text":"笹の葉","kana":"ささの は","zh":"竹葉"},{"text":"お星様","kana":"おほしさま","zh":"星星"}],"pd":false},{"id":"oshogatsu","title":"お正月","kana":"おしょうがつ","zh":"過新年","cat":"生活遊び","lines":[{"jp":"もういくつ寝ると お正月","kana":"もう いくつ ねると おしょうがつ","zh":"再睡幾個晚上就是新年了"},{"jp":"お正月には 凧揚げて","kana":"おしょうがつには たこ あげて","zh":"新年時放風箏"},{"jp":"独楽を回して 遊びましょう","kana":"こまを まわして あそびましょう","zh":"轉陀螺來玩吧"},{"jp":"早く来い来い お正月","kana":"はやく こいこい おしょうがつ","zh":"快來吧、快來吧，新年"}],"vocab":[{"text":"お正月","kana":"おしょうがつ","zh":"新年"},{"text":"凧","kana":"たこ","zh":"風箏"}],"pd":true},{"id":"hinamatsuri","title":"うれしいひなまつり","kana":"うれしい ひなまつり","zh":"快樂的女兒節","cat":"生活遊び","lines":[],"vocab":[{"text":"桃の花","kana":"ももの はな","zh":"桃花"},{"text":"ひな祭り","kana":"ひなまつり","zh":"女兒節"}],"pd":false},{"id":"musunde","title":"むすんでひらいて","kana":"むすんで ひらいて","zh":"握拳張開","cat":"生活遊び","lines":[],"vocab":[{"text":"手","kana":"て","zh":"手"},{"text":"ひらいて","kana":"ひらいて","zh":"張開"}],"pd":false},{"id":"shiawase","title":"幸せなら手をたたこう","kana":"しあわせなら てを たたこう","zh":"如果幸福就拍拍手","cat":"生活遊び","lines":[],"vocab":[{"text":"幸せ","kana":"しあわせ","zh":"幸福"},{"text":"みんな","kana":"みんな","zh":"大家"}],"pd":false},{"id":"itomaki","title":"いとまきのうた","kana":"いとまきの うた","zh":"繞線歌","cat":"生活遊び","lines":[],"vocab":[{"text":"いと","kana":"いと","zh":"線"},{"text":"引いて","kana":"ひいて","zh":"拉"}],"pd":false},{"id":"obento","title":"おべんとうばこのうた","kana":"おべんとうばこの うた","zh":"便當盒之歌","cat":"生活遊び","lines":[],"vocab":[{"text":"お弁当箱","kana":"おべんとうばこ","zh":"便當盒"},{"text":"おにぎり","kana":"おにぎり","zh":"飯糰"}],"pd":false},{"id":"kisha","title":"汽車ポッポ","kana":"きしゃ ぽっぽ","zh":"火車噗噗","cat":"生活遊び","lines":[],"vocab":[{"text":"汽車","kana":"きしゃ","zh":"火車"},{"text":"窓","kana":"まど","zh":"窗戶"}],"pd":false},{"id":"amefuri","title":"あめふり","kana":"あめふり","zh":"下雨","cat":"自然季節","lines":[{"jp":"あめあめ ふれふれ 母さんが","kana":"あめあめ ふれふれ かあさんが","zh":"雨呀雨，下吧下吧，媽媽"},{"jp":"蛇の目で お迎え 嬉しいな","kana":"じゃのめで おむかえ うれしいな","zh":"撐著蛇目傘來接我，好開心"},{"jp":"ピッチピッチ チャップチャップ","kana":"ぴっちぴっち ちゃっぷちゃっぷ","zh":"滴滴答答、嘩啦嘩啦"},{"jp":"ランランラン","kana":"らんらんらん","zh":"啦啦啦"}],"vocab":[{"text":"あめ","kana":"あめ","zh":"雨"},{"text":"母さん","kana":"かあさん","zh":"媽媽"}],"pd":true},{"id":"kagome","title":"かごめかごめ","kana":"かごめ かごめ","zh":"籠目籠目（傳統遊戲歌）","cat":"生活遊び","lines":[{"jp":"かごめ かごめ","kana":"かごめ かごめ","zh":"籠目、籠目"},{"jp":"籠の中の鳥は","kana":"かごの なかの とりは","zh":"籠子裡的鳥兒"},{"jp":"いついつ出やる","kana":"いついつ でやる","zh":"什麼時候出來呢"},{"jp":"夜明けの晩に","kana":"よあけの ばんに","zh":"在天亮前的夜晚"}],"vocab":[{"text":"籠","kana":"かご","zh":"籠子"},{"text":"鳥","kana":"とり","zh":"鳥"}],"pd":true},{"id":"toryanse","title":"通りゃんせ","kana":"とおりゃんせ","zh":"請通過（傳統遊戲歌）","cat":"生活遊び","lines":[{"jp":"通りゃんせ 通りゃんせ","kana":"とおりゃんせ とおりゃんせ","zh":"請通過、請通過"},{"jp":"ここはどこの 細道じゃ","kana":"ここは どこの ほそみちじゃ","zh":"這裡是哪裡的小路呀"},{"jp":"天神様の 細道じゃ","kana":"てんじんさまの ほそみちじゃ","zh":"是天神大人神社的小路"},{"jp":"ちょっと通して 下しゃんせ","kana":"ちょっと とおして くだしゃんせ","zh":"請讓我通過一下"}],"vocab":[{"text":"細道","kana":"ほそみち","zh":"小路"},{"text":"天神様","kana":"てんじんさま","zh":"天神大人"}],"pd":true},{"id":"alps","title":"アルプス一万尺","kana":"あるぷす いちまんじゃく","zh":"阿爾卑斯一萬尺","cat":"生活遊び","lines":[],"vocab":[{"text":"踊り","kana":"おどり","zh":"舞蹈"},{"text":"踊りましょ","kana":"おどりましょ","zh":"來跳舞吧"}],"pd":false},{"id":"senro","title":"線路は続くよどこまでも","kana":"せんろは つづくよ どこまでも","zh":"鐵路延伸到遠方","cat":"生活遊び","lines":[],"vocab":[{"text":"線路","kana":"せんろ","zh":"鐵路"},{"text":"旅","kana":"たび","zh":"旅行"}],"pd":false},{"id":"yamaongakuka","title":"山の音楽家","kana":"やまの おんがくか","zh":"山裡的音樂家","cat":"生活遊び","lines":[],"vocab":[{"text":"音楽家","kana":"おんがくか","zh":"音樂家"},{"text":"リス","kana":"りす","zh":"松鼠"}],"pd":false},{"id":"kirakira","title":"きらきら星","kana":"きらきら ぼし","zh":"小星星","cat":"自然季節","lines":[],"vocab":[{"text":"星","kana":"ほし","zh":"星星"},{"text":"空","kana":"そら","zh":"天空"}],"pd":false},{"id":"hotaru","title":"蛍の光","kana":"ほたるの ひかり","zh":"螢火蟲之光（畢業歌）","cat":"故鄉唱歌","lines":[{"jp":"蛍の光 窓の雪","kana":"ほたるの ひかり まどの ゆき","zh":"螢火蟲的光、窗邊的雪"},{"jp":"書読む月日 重ねつつ","kana":"ふみ よむ つきひ かさねつつ","zh":"讀書的日子一天天累積"},{"jp":"いつしか年も すぎの戸を","kana":"いつしか としも すぎの とを","zh":"不知不覺年歲已過"},{"jp":"開けてぞ今朝は 別れゆく","kana":"あけてぞ けさは わかれゆく","zh":"今早推開門，就此道別"}],"vocab":[{"text":"蛍","kana":"ほたる","zh":"螢火蟲"},{"text":"窓","kana":"まど","zh":"窗戶"}],"pd":true},{"id":"aogeba","title":"仰げば尊し","kana":"あおげば とうとし","zh":"仰望師恩（畢業歌）","cat":"故鄉唱歌","lines":[{"jp":"仰げば尊し 我が師の恩","kana":"あおげば とうとし わが しの おん","zh":"仰望起來，老師的恩情多麼珍貴"},{"jp":"教えの庭にも はや幾年","kana":"おしえの にわにも はや いくとせ","zh":"在教導的庭院裡已過了多少年"},{"jp":"思えばいと疾し この年月","kana":"おもえば いと とし この としつき","zh":"回想起來，這些歲月轉眼即逝"},{"jp":"今こそ別れめ いざさらば","kana":"いまこそ わかれめ いざ さらば","zh":"如今正是分別之時，那麼再見了"}],"vocab":[{"text":"師","kana":"し","zh":"老師"},{"text":"恩","kana":"おん","zh":"恩情"}],"pd":true}],"poems":[{"id":"basho-furuike","title":"古池や","author":"松尾芭蕉","authorKana":"まつお ばしょう","form":"俳句","theme":"自然季節","lines":[{"jp":"古池や","kana":"ふるいけや","zh":"古老的池塘啊"},{"jp":"蛙飛び込む","kana":"かわず とびこむ","zh":"青蛙撲通跳進去"},{"jp":"水の音","kana":"みずの おと","zh":"只聽見水聲"}],"note":"芭蕉最著名的俳句。寂靜的古池因蛙躍入水的一瞬聲響，反而襯托出更深的靜。「蛙」用古語「かわず」，季語是春天的蛙。","vocab":[{"text":"古池","kana":"ふるいけ","zh":"古老的池塘"},{"text":"飛び込む","kana":"とびこむ","zh":"跳進去"}],"pd":true},{"id":"basho-shizukasa","title":"閑さや","author":"松尾芭蕉","authorKana":"まつお ばしょう","form":"俳句","theme":"自然季節","lines":[{"jp":"閑さや","kana":"しずかさや","zh":"多麼寂靜啊"},{"jp":"岩にしみ入る","kana":"いわに しみいる","zh":"滲入岩石之中"},{"jp":"蝉の声","kana":"せみの こえ","zh":"是蟬的鳴聲"}],"note":"寫於山形立石寺。萬籟俱寂中，蟬聲彷彿滲進岩石，靜與動互相映照，是芭蕉「閑寂」美學的代表作。","vocab":[{"text":"閑さ","kana":"しずかさ","zh":"寂靜"},{"text":"蝉","kana":"せみ","zh":"蟬"}],"pd":true},{"id":"basho-natsukusa","title":"夏草や","author":"松尾芭蕉","authorKana":"まつお ばしょう","form":"俳句","theme":"人生感懷","lines":[{"jp":"夏草や","kana":"なつくさや","zh":"夏草萋萋啊"},{"jp":"兵どもが","kana":"つわものどもが","zh":"昔日武士們的"},{"jp":"夢の跡","kana":"ゆめの あと","zh":"功名夢痕跡"}],"note":"《奧之細道》平泉之作。源義經等武士的榮華如今只剩夏草，感嘆世事無常；化用杜甫「國破山河在，城春草木深」。","vocab":[{"text":"夏草","kana":"なつくさ","zh":"夏天的草"},{"text":"兵","kana":"つわもの","zh":"武士、士兵"}],"pd":true},{"id":"basho-araumi","title":"荒海や","author":"松尾芭蕉","authorKana":"まつお ばしょう","form":"俳句","theme":"自然季節","lines":[{"jp":"荒海や","kana":"あらうみや","zh":"波濤洶湧的大海啊"},{"jp":"佐渡に横たふ","kana":"さどに よこたう","zh":"橫亙在佐渡島上空"},{"jp":"天の川","kana":"あまのがわ","zh":"是銀河"}],"note":"出雲崎望佐渡之作。洶湧的日本海與天上靜靜橫臥的銀河相對照，畫面壯闊。季語是秋天的天之川（銀河）。","vocab":[{"text":"荒海","kana":"あらうみ","zh":"波濤洶湧的海"},{"text":"天の川","kana":"あまのがわ","zh":"銀河"}],"pd":true},{"id":"issa-suzume","title":"我と来て遊べや","author":"小林一茶","authorKana":"こばやし いっさ","form":"俳句","theme":"童心日常","lines":[{"jp":"我と来て","kana":"われと きて","zh":"來跟我一起"},{"jp":"遊べや親の","kana":"あそべや おやの","zh":"玩吧，沒有父母的"},{"jp":"ない雀","kana":"ない すずめ","zh":"小麻雀啊"}],"note":"一茶幼年喪母，把自己投射在無親的小麻雀身上。語氣溫柔親切，是他「弱者之愛」的代表作。","vocab":[{"text":"遊べ","kana":"あそべ","zh":"來玩吧"},{"text":"雀","kana":"すずめ","zh":"麻雀"}],"pd":true},{"id":"issa-sokonoke","title":"雀の子","author":"小林一茶","authorKana":"こばやし いっさ","form":"俳句","theme":"童心日常","lines":[{"jp":"雀の子","kana":"すずめの こ","zh":"小麻雀呀"},{"jp":"そこのけそこのけ","kana":"そこのけ そこのけ","zh":"快讓開、快讓開"},{"jp":"お馬が通る","kana":"おうまが とおる","zh":"馬兒要通過了"}],"note":"對著路上的小麻雀喊話，童趣十足。「そこのけ」是「讓開那裡」的意思，節奏明快，常被選入兒童教材。","vocab":[{"text":"そこのけ","kana":"そこのけ","zh":"讓開"},{"text":"通る","kana":"とおる","zh":"通過"}],"pd":true},{"id":"issa-yuki","title":"雪とけて","author":"小林一茶","authorKana":"こばやし いっさ","form":"俳句","theme":"自然季節","lines":[{"jp":"雪とけて","kana":"ゆき とけて","zh":"雪融化了"},{"jp":"村いっぱいの","kana":"むら いっぱいの","zh":"滿村都是"},{"jp":"子どもかな","kana":"こどもかな","zh":"孩子們呀"}],"note":"春天雪融，孩子們一下子湧出村子玩耍。沒有華麗詞藻，卻把春天的生氣寫得活靈活現。","vocab":[{"text":"とけて","kana":"とけて","zh":"融化了"},{"text":"村","kana":"むら","zh":"村莊"}],"pd":true},{"id":"issa-kaeru","title":"やせ蛙","author":"小林一茶","authorKana":"こばやし いっさ","form":"俳句","theme":"人生感懷","lines":[{"jp":"やせ蛙","kana":"やせがえる","zh":"瘦弱的青蛙啊"},{"jp":"負けるな一茶","kana":"まけるな いっさ","zh":"不要輸，一茶"},{"jp":"是に有り","kana":"これに あり","zh":"就在這裡陪你"}],"note":"看蛙相撲時為瘦蛙打氣，也是在為一生坎坷的自己打氣。「負けるな」是日常很實用的鼓勵話。","vocab":[{"text":"やせ蛙","kana":"やせがえる","zh":"瘦青蛙"},{"text":"負けるな","kana":"まけるな","zh":"不要輸"}],"pd":true},{"id":"shiki-kaki","title":"柿くへば","author":"正岡子規","authorKana":"まさおか しき","form":"俳句","theme":"自然季節","lines":[{"jp":"柿くへば","kana":"かき くえば","zh":"吃著柿子時"},{"jp":"鐘が鳴るなり","kana":"かねが なるなり","zh":"鐘聲響了起來"},{"jp":"法隆寺","kana":"ほうりゅうじ","zh":"是法隆寺的鐘"}],"note":"子規在奈良法隆寺茶店吃柿子，恰聞鐘聲。味覺與聽覺交疊，寫生俳句的典範。季語是秋天的柿子。","vocab":[{"text":"柿","kana":"かき","zh":"柿子"},{"text":"鐘","kana":"かね","zh":"鐘"}],"pd":true},{"id":"shiki-yuki","title":"いくたびも","author":"正岡子規","authorKana":"まさおか しき","form":"俳句","theme":"人生感懷","lines":[{"jp":"いくたびも","kana":"いくたびも","zh":"一次又一次地"},{"jp":"雪の深さを","kana":"ゆきの ふかさを","zh":"問雪積得有多深"},{"jp":"尋ねけり","kana":"たずねけり","zh":"向人探問著"}],"note":"子規病臥床上，看不見窗外積雪，只能反覆問家人雪有多深。平淡中見病中人的渴望，令人動容。","vocab":[{"text":"いくたびも","kana":"いくたびも","zh":"好幾次"},{"text":"尋ねる","kana":"たずねる","zh":"詢問"}],"pd":true},{"id":"buson-nanohana","title":"菜の花や","author":"与謝蕪村","authorKana":"よさ ぶそん","form":"俳句","theme":"自然季節","lines":[{"jp":"菜の花や","kana":"なのはなや","zh":"油菜花盛開啊"},{"jp":"月は東に","kana":"つきは ひがしに","zh":"月亮在東邊"},{"jp":"日は西に","kana":"ひは にしに","zh":"太陽在西邊"}],"note":"黃昏時分，油菜花田上東月西日同時在天。蕪村是畫家，構圖如畫，色彩與空間感極強。","vocab":[{"text":"菜の花","kana":"なのはな","zh":"油菜花"},{"text":"東","kana":"ひがし","zh":"東邊"}],"pd":true},{"id":"chiyo-asagao","title":"朝顔に","author":"加賀千代女","authorKana":"かがの ちよじょ","form":"俳句","theme":"童心日常","lines":[{"jp":"朝顔に","kana":"あさがおに","zh":"牽牛花纏住了"},{"jp":"つるべ取られて","kana":"つるべ とられて","zh":"汲水的吊桶"},{"jp":"もらひ水","kana":"もらいみず","zh":"只好去向人討水"}],"note":"江戶時代女俳人千代女名作。不忍扯斷纏在吊桶上的牽牛花，寧可去鄰家討水，溫柔體貼躍然紙上。","vocab":[{"text":"朝顔","kana":"あさがお","zh":"牽牛花"},{"text":"もらひ水","kana":"もらいみず","zh":"向人討來的水"}],"pd":true},{"id":"santoka-yama","title":"分け入っても","author":"種田山頭火","authorKana":"たねだ さんとうか","form":"俳句","theme":"人生感懷","lines":[{"jp":"分け入っても","kana":"わけいっても","zh":"撥開草木走進去"},{"jp":"分け入っても","kana":"わけいっても","zh":"再撥開、再走進去"},{"jp":"青い山","kana":"あおい やま","zh":"還是青青的山"}],"note":"自由律俳句，不受五七五拘束。行乞流浪的山頭火在深山中行走，重複的「分け入っても」寫出無盡的孤獨與堅持。","vocab":[{"text":"分け入る","kana":"わけいる","zh":"撥開進入"},{"text":"青い山","kana":"あおい やま","zh":"青山"}],"pd":true},{"id":"hosai-seki","title":"咳をしても一人","author":"尾崎放哉","authorKana":"おざき ほうさい","form":"俳句","theme":"人生感懷","lines":[{"jp":"咳をしても","kana":"せきを しても","zh":"咳嗽了一聲"},{"jp":"一人","kana":"ひとり","zh":"還是一個人"}],"note":"自由律俳句的極致，短短一句。獨居小豆島的放哉，連咳嗽都無人回應，孤獨感撲面而來。","vocab":[{"text":"咳","kana":"せき","zh":"咳嗽"},{"text":"一人","kana":"ひとり","zh":"一個人"}],"pd":true},{"id":"basho-aki","title":"秋深き","author":"松尾芭蕉","authorKana":"まつお ばしょう","form":"俳句","theme":"自然季節","lines":[{"jp":"秋深き","kana":"あき ふかき","zh":"秋意深深"},{"jp":"隣は何を","kana":"となりは なにを","zh":"鄰居在做什麼"},{"jp":"する人ぞ","kana":"する ひとぞ","zh":"營生的人呢"}],"note":"芭蕉晚年之作。深秋夜裡聽見鄰家聲響，好奇對方是做什麼營生的人。平淡日常中藏著對人生的關懷。","vocab":[{"text":"秋深き","kana":"あき ふかき","zh":"秋意深"},{"text":"隣","kana":"となり","zh":"鄰居"}],"pd":true},{"id":"manyo-nukata","title":"熟田津に","author":"額田王（萬葉集）","authorKana":"ぬかたの おおきみ","form":"短歌","theme":"人生感懷","lines":[{"jp":"熟田津に","kana":"にきたつに","zh":"在熟田津港"},{"jp":"船乗りせむと","kana":"ふなのり せむと","zh":"準備乘船出發"},{"jp":"月待てば","kana":"つき まてば","zh":"等待月亮升起時"},{"jp":"潮もかなひぬ","kana":"しおも かなひぬ","zh":"潮水也正合適了"},{"jp":"今は漕ぎ出でな","kana":"いまは こぎいでな","zh":"現在就划船出發吧"}],"note":"《萬葉集》名歌，額田王作。等待月出與潮汐的出航之歌，氣勢明快，展現古代日本人的海洋氣息。","vocab":[{"text":"船","kana":"ふね","zh":"船"},{"text":"月","kana":"つき","zh":"月亮"}],"pd":true},{"id":"manyo-hitomaro","title":"東の野に","author":"柿本人麻呂（萬葉集）","authorKana":"かきのもとの ひとまろ","form":"短歌","theme":"自然季節","lines":[{"jp":"東の野に","kana":"ひむがしの のに","zh":"東方的原野上"},{"jp":"かぎろひの","kana":"かぎろひの","zh":"晨光曙色"},{"jp":"立つ見えて","kana":"たつ みえて","zh":"升起可見"},{"jp":"かへり見すれば","kana":"かえりみ すれば","zh":"回頭望去"},{"jp":"月かたぶきぬ","kana":"つき かたぶきぬ","zh":"月亮已經西沉"}],"note":"人麻呂的黎明之歌。東方曙光初現、西方殘月將沉，一瞬間天地交替，畫面宏大而清澄。","vocab":[{"text":"東","kana":"ひむがし","zh":"東方（古語）"},{"text":"月","kana":"つき","zh":"月亮"}],"pd":true},{"id":"manyo-okura","title":"銀も金も","author":"山上憶良（萬葉集）","authorKana":"やまのうえの おくら","form":"短歌","theme":"人生感懷","lines":[{"jp":"銀も","kana":"しろかねも","zh":"白銀也好"},{"jp":"金も玉も何せむに","kana":"くがねも たまも なにせむに","zh":"黃金寶玉又有什麼用"},{"jp":"まされる宝","kana":"まされる たから","zh":"勝過一切的寶物"},{"jp":"子にしかめやも","kana":"こに しかめやも","zh":"怎比得上孩子呢"}],"note":"憶良歌頌親子之愛：金銀珠寶都比不上孩子。1300 年前的心情，至今仍讓人共鳴。","vocab":[{"text":"宝","kana":"たから","zh":"寶物"},{"text":"子","kana":"こ","zh":"孩子"}],"pd":true},{"id":"manyo-yakamochi","title":"春の苑","author":"大伴家持（萬葉集）","authorKana":"おおともの やかもち","form":"短歌","theme":"自然季節","lines":[{"jp":"春の苑","kana":"はるの その","zh":"春天的庭園裡"},{"jp":"紅にほふ","kana":"くれない におう","zh":"紅艷照人"},{"jp":"桃の花","kana":"ももの はな","zh":"是桃花盛開"},{"jp":"下照る道に","kana":"したてる みちに","zh":"映照著下方的小路"},{"jp":"出で立つ乙女","kana":"いでたつ おとめ","zh":"少女走了出來"}],"note":"家持晚年名作。桃花映紅小路，少女自花下走出，色彩明麗如一幅春日畫。","vocab":[{"text":"桃の花","kana":"ももの はな","zh":"桃花"},{"text":"乙女","kana":"おとめ","zh":"少女"}],"pd":true},{"id":"hyakunin-tenji","title":"秋の田の","author":"天智天皇（百人一首）","authorKana":"てんじ てんのう","form":"短歌","theme":"自然季節","lines":[{"jp":"秋の田の","kana":"あきの たの","zh":"秋天的田野裡"},{"jp":"かりほの庵の","kana":"かりほの いおの","zh":"臨時小屋的"},{"jp":"苫をあらみ","kana":"とまを あらみ","zh":"茅草屋頂稀疏"},{"jp":"わが衣手は","kana":"わが ころもでは","zh":"我的衣袖"},{"jp":"露にぬれつつ","kana":"つゆに ぬれつつ","zh":"被露水沾濕了"}],"note":"《百人一首》第一首。守田小屋茅草稀疏，衣袖被秋露沾濕，寫農人辛勞，也寄託天皇體恤百姓之心。","vocab":[{"text":"秋の田","kana":"あきの た","zh":"秋天的田"},{"text":"露","kana":"つゆ","zh":"露水"}],"pd":true},{"id":"hyakunin-jito","title":"春過ぎて","author":"持統天皇（百人一首）","authorKana":"じとう てんのう","form":"短歌","theme":"自然季節","lines":[{"jp":"春過ぎて","kana":"はる すぎて","zh":"春天過去了"},{"jp":"夏来にけらし","kana":"なつ きにけらし","zh":"夏天似乎來了"},{"jp":"白妙の","kana":"しろたえの","zh":"潔白的"},{"jp":"衣ほすてふ","kana":"ころも ほすちょう","zh":"晾曬衣裳的"},{"jp":"天の香具山","kana":"あまの かぐやま","zh":"天之香具山啊"}],"note":"看見香具山上晾曬的白衣，便知夏天到了。由小景象感知季節流轉，清新明快。","vocab":[{"text":"春","kana":"はる","zh":"春天"},{"text":"夏","kana":"なつ","zh":"夏天"}],"pd":true},{"id":"hyakunin-komachi","title":"花の色は","author":"小野小町（百人一首）","authorKana":"おのの こまち","form":"短歌","theme":"人生感懷","lines":[{"jp":"花の色は","kana":"はなの いろは","zh":"花的顏色"},{"jp":"移りにけりな","kana":"うつりにけりな","zh":"已經褪去了啊"},{"jp":"いたづらに","kana":"いたずらに","zh":"徒然地"},{"jp":"わが身世にふる","kana":"わがみ よに ふる","zh":"我這一生在世上"},{"jp":"ながめせしまに","kana":"ながめ せしまに","zh":"在長雨與沉思之間老去"}],"note":"絕世美女小町感嘆青春如花凋零。「ながめ」雙關「長雨」與「沉思眺望」，是和歌掛詞的經典範例。","vocab":[{"text":"花の色","kana":"はなの いろ","zh":"花的顏色"},{"text":"移る","kana":"うつる","zh":"褪色、變遷"}],"pd":true},{"id":"hyakunin-narihira","title":"ちはやぶる","author":"在原業平（百人一首）","authorKana":"ありわらの なりひら","form":"短歌","theme":"自然季節","lines":[{"jp":"ちはやぶる","kana":"ちはやぶる","zh":"威勢赫赫的"},{"jp":"神代も聞かず","kana":"かみよも きかず","zh":"神代也未曾聽聞"},{"jp":"竜田川","kana":"たつたがわ","zh":"龍田川上"},{"jp":"からくれないに","kana":"からくれないに","zh":"被深紅色"},{"jp":"水くくるとは","kana":"みず くくるとは","zh":"把水都染紅了啊"}],"note":"龍田川漂滿紅葉，整條河如被紅色絞染。連神代都不曾聽聞的奇景，誇張而鮮明。","vocab":[{"text":"竜田川","kana":"たつたがわ","zh":"龍田川"},{"text":"からくれない","kana":"からくれない","zh":"深紅色"}],"pd":true},{"id":"hyakunin-henjo","title":"天つ風","author":"僧正遍昭（百人一首）","authorKana":"そうじょう へんじょう","form":"短歌","theme":"愛與青春","lines":[{"jp":"天つ風","kana":"あまつかぜ","zh":"天上的風啊"},{"jp":"雲の通ひ路","kana":"くもの かよいじ","zh":"請把雲間的通道"},{"jp":"吹きとぢよ","kana":"ふきとじよ","zh":"吹得關閉起來吧"},{"jp":"乙女の姿","kana":"おとめの すがた","zh":"好讓少女們的身姿"},{"jp":"しばしとどめむ","kana":"しばし とどめむ","zh":"能多停留一會兒"}],"note":"看見宮中舞姬如天女，想請風關閉雲路留住她們。浪漫想像力十足的和歌。","vocab":[{"text":"雲","kana":"くも","zh":"雲"},{"text":"乙女","kana":"おとめ","zh":"少女"}],"pd":true},{"id":"hyakunin-michizane","title":"東風吹かば","author":"菅原道真（百人一首）","authorKana":"すがわらの みちざね","form":"短歌","theme":"故鄉思念","lines":[{"jp":"東風吹かば","kana":"こち ふかば","zh":"東風吹起時"},{"jp":"にほひおこせよ","kana":"におい おこせよ","zh":"請送來你的芬芳"},{"jp":"梅の花","kana":"うめの はな","zh":"梅花啊"},{"jp":"主なしとて","kana":"あるじ なしとて","zh":"不要因為主人不在"},{"jp":"春な忘れそ","kana":"はるな わすれそ","zh":"就忘了春天"}],"note":"道真被貶太宰府前贈梅之歌。傳說梅花思念主人飛往太宰府，即「飛梅傳說」。忠貞與思念之歌。","vocab":[{"text":"東風","kana":"こち","zh":"東風（春風）"},{"text":"梅の花","kana":"うめの はな","zh":"梅花"}],"pd":true},{"id":"hyakunin-murasaki","title":"めぐり逢ひて","author":"紫式部（百人一首）","authorKana":"むらさき しきぶ","form":"短歌","theme":"人生感懷","lines":[{"jp":"めぐり逢ひて","kana":"めぐり あいて","zh":"久別重逢"},{"jp":"見しやそれとも","kana":"みしや それとも","zh":"還來不及確認是不是你"},{"jp":"わかぬ間に","kana":"わかぬ まに","zh":"就在這短暫之間"},{"jp":"雲隠れにし","kana":"くもがくれにし","zh":"你已隱入雲中"},{"jp":"夜半の月かな","kana":"よわの つきかな","zh":"如半夜的月亮啊"}],"note":"《源氏物語》作者紫式部之歌。與舊友匆匆一面又分別，如月亮隱入雲中，餘韻無窮。","vocab":[{"text":"めぐり逢う","kana":"めぐり あう","zh":"重逢"},{"text":"夜半の月","kana":"よわの つき","zh":"半夜的月亮"}],"pd":true},{"id":"saigyo-sakura","title":"願はくは","author":"西行法師","authorKana":"さいぎょう ほうし","form":"短歌","theme":"人生感懷","lines":[{"jp":"願はくは","kana":"ねがわくは","zh":"但願"},{"jp":"花の下にて","kana":"はなの したにて","zh":"能在櫻花樹下"},{"jp":"春死なむ","kana":"はる しなむ","zh":"在春天死去"},{"jp":"そのきさらぎの","kana":"その きさらぎの","zh":"就在那二月的"},{"jp":"望月のころ","kana":"もちづきの ころ","zh":"滿月之時"}],"note":"西行一生愛櫻，願死於春日櫻花之下、滿月之時。傳說他真的如願在二月十六日圓寂。","vocab":[{"text":"花の下","kana":"はなの した","zh":"花下"},{"text":"望月","kana":"もちづき","zh":"滿月"}],"pd":true},{"id":"hyakunin-teika","title":"見渡せば","author":"藤原定家（百人一首）","authorKana":"ふじわらの ていか","form":"短歌","theme":"自然季節","lines":[{"jp":"見渡せば","kana":"みわたせば","zh":"放眼望去"},{"jp":"花も紅葉も","kana":"はなも もみじも","zh":"既無櫻花也無紅葉"},{"jp":"なかりけり","kana":"なかりけり","zh":"什麼都沒有啊"},{"jp":"浦の苫屋の","kana":"うらの とまやの","zh":"海灣茅屋的"},{"jp":"秋の夕暮れ","kana":"あきの ゆうぐれ","zh":"秋日黃昏"}],"note":"沒有花、沒有紅葉的秋日海邊黃昏，以「無」寫「有」，寂寥之美，是定家幽玄美學的代表。","vocab":[{"text":"紅葉","kana":"もみじ","zh":"紅葉"},{"text":"夕暮れ","kana":"ゆうぐれ","zh":"黃昏"}],"pd":true},{"id":"hyakunin-gotoba","title":"人も惜し","author":"後鳥羽院（百人一首）","authorKana":"ごとばいん","form":"短歌","theme":"人生感懷","lines":[{"jp":"人も惜し","kana":"ひとも おし","zh":"人也令人懷念"},{"jp":"人も恨めし","kana":"ひとも うらめし","zh":"人也令人怨恨"},{"jp":"あぢきなく","kana":"あじきなく","zh":"無可奈何地"},{"jp":"世を思ふゆゑに","kana":"よを おもう ゆえに","zh":"只因思慮這世間"},{"jp":"物思ふ身は","kana":"ものおもう みは","zh":"而煩惱的我啊"}],"note":"流放隱岐的後鳥羽上皇之歌。對人又愛又恨的矛盾心情，寫盡政治失意者的複雜心境。","vocab":[{"text":"惜し","kana":"おし","zh":"懷念、珍惜"},{"text":"恨めし","kana":"うらめし","zh":"怨恨"}],"pd":true},{"id":"akiko-yahada","title":"やは肌の","author":"与謝野晶子","authorKana":"よさの あきこ","form":"短歌","theme":"愛與青春","lines":[{"jp":"やは肌の","kana":"やははだの","zh":"柔嫩肌膚的"},{"jp":"あつき血潮に","kana":"あつき ちしおに","zh":"熾熱血潮啊"},{"jp":"ふれも見で","kana":"ふれも みで","zh":"不曾觸碰過"},{"jp":"さびしからずや","kana":"さびしからずや","zh":"難道不感到寂寞嗎"},{"jp":"道を説く君","kana":"みちを とく きみ","zh":"只談道理的你"}],"note":"《亂髮》名歌。晶子大膽歌詠青春與愛情，衝擊明治時代的保守風氣，開啟近代短歌新風。","vocab":[{"text":"肌","kana":"はだ","zh":"肌膚"},{"text":"血潮","kana":"ちしお","zh":"血潮"}],"pd":true},{"id":"shiki-hahakoi","title":"母恋うて","author":"正岡子規","authorKana":"まさおか しき","form":"短歌","theme":"故鄉思念","lines":[{"jp":"母恋うて","kana":"はは こいて","zh":"思念著母親"},{"jp":"泣く子に勝る","kana":"なく こに まさる","zh":"勝過哭泣的孩子"},{"jp":"泣く我を","kana":"なく われを","zh":"哭泣的我"},{"jp":"誰か慰めむ","kana":"たれか なぐさめむ","zh":"有誰來安慰呢"},{"jp":"秋の夜長に","kana":"あきの よながに","zh":"在這秋夜漫長裡"}],"note":"病床上的子規思念故鄉母親，哭得比孩子還傷心。近代短歌革新者最真情流露的一首。","vocab":[{"text":"母","kana":"はは","zh":"母親"},{"text":"秋の夜長","kana":"あきの よなが","zh":"秋夜漫長"}],"pd":true},{"id":"toson-hatsukoi","title":"初恋（節錄）","author":"島崎藤村","authorKana":"しまざき とうそん","form":"近代詩","theme":"愛與青春","excerpt":true,"lines":[{"jp":"まだあげ初めし前髪の","kana":"まだ あげそめし まえがみの","zh":"剛梳起的瀏海"},{"jp":"林檎のもとに見えしとき","kana":"りんごの もとに みえし とき","zh":"在蘋果樹下初見你時"},{"jp":"前にさしたる花櫛の","kana":"まえに さしたる はなぐしの","zh":"你髮前插著的花梳"},{"jp":"花ある君と思ひけり","kana":"はなある きみと おもいけり","zh":"讓我覺得你是如花的人"}],"note":"藤村《若菜集》名篇，近代詩的出發點。蘋果樹下初戀的少女，文語調的韻律優美。節錄第一節。","vocab":[{"text":"前髪","kana":"まえがみ","zh":"瀏海"},{"text":"林檎","kana":"りんご","zh":"蘋果"}],"pd":true},{"id":"toson-chikuma","title":"千曲川旅情の歌（節錄）","author":"島崎藤村","authorKana":"しまざき とうそん","form":"近代詩","theme":"故鄉思念","excerpt":true,"lines":[{"jp":"小諸なる古城のほとり","kana":"こもろなる こじょうの ほとり","zh":"小諸古城的旁邊"},{"jp":"雲白く遊子悲しむ","kana":"くも しろく ゆうし かなしむ","zh":"白雲悠悠，遊子悲傷"},{"jp":"緑なす繁縷は萌えず","kana":"みどりなす はこべは もえず","zh":"綠色的繁縷尚未萌芽"},{"jp":"若草も藉くによしなし","kana":"わかくさも しくに よしなし","zh":"嫩草也無從鋪坐"}],"note":"藤村在信州小諸任教時之作。古城、白雲、千曲川，旅人的孤寂與早春景色交融。節錄開頭。","vocab":[{"text":"古城","kana":"こじょう","zh":"古城"},{"text":"遊子","kana":"ゆうし","zh":"旅人、遊子"}],"pd":true},{"id":"hakushu-karamatsu","title":"落葉松（節錄）","author":"北原白秋","authorKana":"きたはら はくしゅう","form":"近代詩","theme":"自然季節","excerpt":true,"lines":[{"jp":"からまつの林を過ぎて","kana":"からまつの はやしを すぎて","zh":"穿過落葉松林"},{"jp":"からまつをしみじみと見き","kana":"からまつを しみじみと みき","zh":"深深地凝望落葉松"},{"jp":"からまつはさびしかりけり","kana":"からまつは さびしかりけり","zh":"落葉松是寂寞的啊"},{"jp":"たびゆくはさびしかりけり","kana":"たびゆくは さびしかりけり","zh":"旅行的人也是寂寞的啊"}],"note":"白秋名詩。反覆的「からまつ」與「さびしかりけり」如音樂迴旋，把旅途的寂寞寫成歌。節錄第一節。","vocab":[{"text":"落葉松","kana":"からまつ","zh":"落葉松"},{"text":"林","kana":"はやし","zh":"樹林"}],"pd":true},{"id":"hakushu-konomichi","title":"この道（節錄）","author":"北原白秋","authorKana":"きたはら はくしゅう","form":"近代詩","theme":"故鄉思念","excerpt":true,"lines":[{"jp":"この道はいつか来た道","kana":"この みちは いつか きた みち","zh":"這條路是曾經走過的路"},{"jp":"ああ そうだよ アカシヤの花が咲いてる","kana":"ああ そうだよ あかしやの はなが さいてる","zh":"啊，是的，洋槐花正開著"},{"jp":"あの丘はいつか見た丘","kana":"あの おかは いつか みた おか","zh":"那座丘是曾經看過的丘"},{"jp":"ああ そうだよ ほら 白い時計台だよ","kana":"ああ そうだよ ほら しろい とけいだいだよ","zh":"啊，是的，看，那是白色的鐘樓"}],"note":"白秋作詞的童謠名曲。走在似曾相識的路上，記憶與風景重疊，懷舊之情油然而生。節錄第一、二節。","vocab":[{"text":"道","kana":"みち","zh":"道路"},{"text":"丘","kana":"おか","zh":"丘陵"}],"pd":true},{"id":"kenji-amenimo","title":"雨ニモマケズ（節錄）","author":"宮澤賢治","authorKana":"みやざわ けんじ","form":"近代詩","theme":"人生感懷","excerpt":true,"lines":[],"note":"賢治手帳中的詩，日本人人能誦。理想的人格像：堅強、無欲、為他人奔走。節錄開頭名段。","vocab":[{"text":"雨","kana":"あめ","zh":"雨"},{"text":"負けず","kana":"まけず","zh":"不輸給"}],"pd":false},{"id":"kenji-hoshimeguri","title":"星めぐりの歌（節錄）","author":"宮澤賢治","authorKana":"みやざわ けんじ","form":"近代詩","theme":"自然季節","excerpt":true,"lines":[],"note":"《銀河鐵道之夜》中的歌。把星座一一唱出來，如星空的巡禮，充滿賢治式的宇宙想像。節錄第一節。","vocab":[{"text":"星","kana":"ほし","zh":"星星"},{"text":"鷲","kana":"わし","zh":"老鷹"}],"pd":false},{"id":"kotaro-dotei","title":"道程（節錄）","author":"高村光太郎","authorKana":"たかむら こうたろう","form":"近代詩","theme":"人生感懷","excerpt":true,"lines":[{"jp":"僕の前に道はない","kana":"ぼくの まえに みちは ない","zh":"我的前方沒有路"},{"jp":"僕の後ろに道は出来る","kana":"ぼくの うしろに みちは できる","zh":"我的身後，路才形成"},{"jp":"ああ、自然よ","kana":"ああ、しぜんよ","zh":"啊，大自然啊"},{"jp":"父よ","kana":"ちちよ","zh":"父親啊"},{"jp":"僕を一人立ちにさせた広大な父よ","kana":"ぼくを ひとりだちに させた こうだいな ちちよ","zh":"讓我獨立的廣大父親啊"}],"note":"光太郎《道程》卷頭詩。人生之路靠自己走出來，是日本青年勵志詩的經典。節錄開頭。","vocab":[{"text":"道","kana":"みち","zh":"道路"},{"text":"自然","kana":"しぜん","zh":"大自然"}],"pd":true},{"id":"kotaro-lemon","title":"レモン哀歌（節錄）","author":"高村光太郎","authorKana":"たかむら こうたろう","form":"近代詩","theme":"愛與青春","excerpt":true,"lines":[],"note":"《智恵子抄》中悼亡妻智恵子的名詩。臨終前咬下檸檬的清香與酸楚，愛與哀傷凝結在一瞬。節錄開頭。","vocab":[{"text":"レモン","kana":"れもん","zh":"檸檬"},{"text":"歯","kana":"は","zh":"牙齒"}],"pd":false},{"id":"shigeyoshi-soboku","title":"素朴な琴","author":"八木重吉","authorKana":"やぎ じゅうきち","form":"近代詩","theme":"人生感懷","lines":[{"jp":"この明るさのなかへ","kana":"この あかるさの なかへ","zh":"走進這明亮之中"},{"jp":"ひとつの素朴な琴をおけば","kana":"ひとつの そぼくな ことを おけば","zh":"放下一把樸素的琴"},{"jp":"秋の美しさに耐へかねて","kana":"あきの うつくしさに たえかねて","zh":"耐不住秋天的美麗"},{"jp":"琴はしづかに鳴りいだすだらう","kana":"ことは しずかに なりいだすだろう","zh":"琴會靜靜地鳴響起來吧"}],"note":"重吉短詩的代表。明亮秋光中放一把琴，琴自鳴響——以最少的字寫出最澄澈的感動。","vocab":[{"text":"明るさ","kana":"あかるさ","zh":"明亮"},{"text":"琴","kana":"こと","zh":"琴"}],"pd":true},{"id":"misuzu-watashi","title":"私と小鳥と鈴と","author":"金子みすゞ","authorKana":"かねこ みすず","form":"近代詩","theme":"童心日常","lines":[],"note":"みすゞ最著名的詩。每個人都有自己的長處，「大家都不一樣，大家都很好」是日本教科書的名句。節錄首尾。","vocab":[{"text":"小鳥","kana":"ことり","zh":"小鳥"},{"text":"空","kana":"そら","zh":"天空"}],"excerpt":true,"pd":false},{"id":"misuzu-tairyo","title":"大漁","author":"金子みすゞ","authorKana":"かねこ みすず","form":"近代詩","theme":"童心日常","lines":[{"jp":"朝焼小焼だ","kana":"あさやけ こやけだ","zh":"朝霞滿天啊"},{"jp":"大漁だ","kana":"たいりょうだ","zh":"大豐收啊"},{"jp":"大羽鰮の大漁だ","kana":"おおば いわしの たいりょうだ","zh":"大沙丁魚大豐收啊"},{"jp":"浜は祭りのやうだけど","kana":"はまは まつりの ようだけど","zh":"海邊像祭典一樣熱鬧"},{"jp":"海のなかでは何万の","kana":"うみの なかでは なんまんの","zh":"但海裡卻有成千上萬的"},{"jp":"鰮のとむらひするだらう","kana":"いわしの とむらい するだろう","zh":"沙丁魚在舉行葬禮吧"}],"note":"漁港豐收的歡騰背後，是海裡沙丁魚的葬禮。みすゞ以孩童之眼看見生命的兩面，溫柔而深刻。","vocab":[{"text":"大漁","kana":"たいりょう","zh":"大豐收（漁獲）"},{"text":"海","kana":"うみ","zh":"大海"}],"pd":true},{"id":"misuzu-kodama","title":"こだまでしょうか","author":"金子みすゞ","authorKana":"かねこ みすず","form":"近代詩","theme":"童心日常","lines":[],"note":"你怎麼對待別人，別人就怎麼回應你。短短數行道盡人際相處的道理，2011 年後廣為傳誦。","vocab":[{"text":"遊ぼう","kana":"あそぼう","zh":"來玩吧"},{"text":"こだま","kana":"こだま","zh":"回聲"}],"pd":false},{"id":"sakutaro-take","title":"竹","author":"萩原朔太郎","authorKana":"はぎわら さくたろう","form":"近代詩","theme":"自然季節","lines":[{"jp":"光る地面に竹が生え","kana":"ひかる じめんに たけが はえ","zh":"發亮的地面上長出竹子"},{"jp":"青竹が生え","kana":"あおだけが はえ","zh":"青竹長出來了"},{"jp":"地下には竹の根が生え","kana":"ちかには たけの ねが はえ","zh":"地下長著竹根"},{"jp":"根がしだいにほそらみ","kana":"ねが しだいに ほそらみ","zh":"根漸漸變細"},{"jp":"根の先より繊毛が生え","kana":"ねの さきより せんもうが はえ","zh":"根尖長出纖毛"},{"jp":"かすかにけぶる繊毛が生え","kana":"かすかに けぶる せんもうが はえ","zh":"長出微微煙霧般的纖毛"}],"note":"朔太郎《月に吠える》名詩。反覆的「生え」如咒語，竹子從地面到根尖的生長充滿神秘的生命力。節錄前半。","vocab":[{"text":"竹","kana":"たけ","zh":"竹子"},{"text":"地面","kana":"じめん","zh":"地面"}],"excerpt":true,"pd":true},{"id":"chuya-kanashimi","title":"汚れつちまつた悲しみに（節錄）","author":"中原中也","authorKana":"なかはら ちゅうや","form":"近代詩","theme":"人生感懷","excerpt":true,"lines":[],"note":"中也代表作。青春的純真被世俗玷污的悲傷，以歌謠般的韻律反覆吟唱。節錄第一節。","vocab":[{"text":"悲しみ","kana":"かなしみ","zh":"悲傷"},{"text":"小雪","kana":"こゆき","zh":"小雪"}],"pd":false},{"id":"chuya-circus","title":"サーカス（節錄）","author":"中原中也","authorKana":"なかはら ちゅうや","form":"近代詩","theme":"人生感懷","excerpt":true,"lines":[],"note":"馬戲團空中鞦韆的搖晃聲「ゆあーんゆよーん」成為詩的節奏，寫人生如鞦韆般不安。節錄開頭。","vocab":[{"text":"時代","kana":"じだい","zh":"時代"},{"text":"冬","kana":"ふゆ","zh":"冬天"}],"pd":false},{"id":"saisei-furusato","title":"小景異情（節錄）","author":"室生犀星","authorKana":"むろう さいせい","form":"近代詩","theme":"故鄉思念","excerpt":true,"lines":[{"jp":"ふるさとは遠きにありて思ふもの","kana":"ふるさとは とおきに ありて おもうもの","zh":"故鄉是在遠方思念的東西"},{"jp":"そして悲しくうたふもの","kana":"そして かなしく うたうもの","zh":"是悲傷地歌唱的東西"},{"jp":"よしや うらぶれて異土の乞食となるとても","kana":"よしや うらぶれて いどの こじきと なるとても","zh":"即使落魄成為異鄉的乞丐"},{"jp":"帰るところにあるまじや","kana":"かえるところに あるまじや","zh":"也不是應該回去的地方"}],"note":"「故鄉是在遠方思念的東西」是日本最著名的故鄉名句。離鄉者對故鄉又愛又不敢歸的複雜心情。節錄開頭。","vocab":[{"text":"ふるさと","kana":"ふるさと","zh":"故鄉"},{"text":"遠き","kana":"とおき","zh":"遠方"}],"pd":true},{"id":"haruo-sanma","title":"秋刀魚の歌（節錄）","author":"佐藤春夫","authorKana":"さとう はるお","form":"近代詩","theme":"人生感懷","excerpt":true,"lines":[{"jp":"秋刀魚、秋刀魚","kana":"さんま、さんま","zh":"秋刀魚、秋刀魚"},{"jp":"秋刀魚苦いか塩つぱいか","kana":"さんま にがいか しょっぱいか","zh":"秋刀魚是苦的還是鹹的"},{"jp":"そが上に熱い涙をしたたらせて","kana":"そが うえに あつい なみだを したたらせて","zh":"在其上滴落熱淚"},{"jp":"秋刀魚を食ふは如何の男ぞ","kana":"さんまを くうは いかなる おとこぞ","zh":"吃秋刀魚的是怎樣的男人啊"}],"note":"在秋刀魚上滴淚而食的男人——春夫寫失戀與人生苦澀的名詩，苦鹹滋味令人難忘。節錄開頭。","vocab":[{"text":"秋刀魚","kana":"さんま","zh":"秋刀魚"},{"text":"涙","kana":"なみだ","zh":"眼淚"}],"pd":true},{"id":"tatsuji-yuki","title":"雪","author":"三好達治","authorKana":"みよし たつじ","form":"近代詩","theme":"自然季節","lines":[],"note":"全詩僅兩行。孩子們睡了，雪靜靜積在屋頂——極簡之中有無限的寧靜與母愛般的溫柔。","vocab":[{"text":"屋根","kana":"やね","zh":"屋頂"},{"text":"雪","kana":"ゆき","zh":"雪"}],"pd":false},{"id":"bansui-kojo","title":"荒城の月（節錄）","author":"土井晩翠","authorKana":"どい ばんすい","form":"近代詩","theme":"人生感懷","excerpt":true,"lines":[{"jp":"春高楼の花の宴","kana":"はる こうろうの はなの えん","zh":"春天高樓賞花的宴席"},{"jp":"めぐる盃影さして","kana":"めぐる さかずき かげ さして","zh":"傳遞的酒杯映著月影"},{"jp":"千代の松が枝わけいでし","kana":"ちよの まつがえ わけいでし","zh":"從千年松枝間升起的"},{"jp":"昔の光今いづこ","kana":"むかしの ひかり いま いずこ","zh":"昔日的光輝如今何在"}],"note":"瀧廉太郎作曲的唱歌名曲。荒城月夜感嘆榮華無常，是日本人心中「無常觀」的歌。節錄第一節。","vocab":[{"text":"花の宴","kana":"はなの えん","zh":"賞花宴"},{"text":"昔","kana":"むかし","zh":"昔日"}],"pd":true}]};
+</script>
+<script>
+(function(){
+"use strict";
+var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+
+/* ── 儲存 ── */
+var mem={};
+function lsGet(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return k in mem?mem[k]:d}}
+function lsSet(k,v){mem[k]=v;try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+var done=lsGet("lj_done",{});
+function isDone(k){return !!done[k]}
+function setDone(k,on){ if(on) done[k]=1; else delete done[k]; lsSet("lj_done",done); checkin(); renderStats(); renderToday(); }
+function checkin(){
+  var d=new Date(), t=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  try{var a=(localStorage.getItem("lj_days")||"").split(",").filter(Boolean); if(a.indexOf(t)<0){a.push(t);localStorage.setItem("lj_days",a.join(","))}}catch(e){}
+}
+
+/* ── 語音 ── */
+var wd=null, seqId=0;
+function voice(lang){
+  if(!("speechSynthesis" in window))return null;
+  var vs=speechSynthesis.getVoices(), re=lang==="zh"?[/^zh[-_](TW|Hant)/i,/^zh[-_]HK/i,/^zh/i]:[/^ja/i];
+  for(var r=0;r<re.length;r++)for(var i=0;i<vs.length;i++)if(re[r].test(vs[i].lang))return vs[i];
+  return null;
+}
+function stopAll(){ seqId++; try{speechSynthesis.cancel()}catch(e){} if(wd){clearInterval(wd);wd=null} $$(".now").forEach(function(x){x.classList.remove("now")}); }
+function say(text,opt){
+  opt=opt||{};
+  if(!("speechSynthesis" in window)||!text){ if(opt.onend)setTimeout(opt.onend,300); return; }
+  if(!opt.keep){ seqId++; try{speechSynthesis.cancel()}catch(e){} }
+  var lang=opt.lang||"ja", u=new SpeechSynthesisUtterance(text), v=voice(lang);
+  u.lang=lang==="zh"?(v&&v.lang||"zh-TW"):"ja-JP"; if(v)u.voice=v;
+  u.rate=opt.rate||(lang==="zh"?1:.9);
+  var fired=false, fin=function(){ if(fired)return; fired=true; if(wd){clearInterval(wd);wd=null} if(opt.onend)opt.onend(); };
+  u.onend=fin; u.onerror=fin;
+  speechSynthesis.speak(u);
+  if(wd)clearInterval(wd);
+  wd=setInterval(function(){ if(!speechSynthesis.speaking){clearInterval(wd);wd=null;return} speechSynthesis.pause();speechSynthesis.resume(); },9000);
+  if(lang==="zh"&&!v&&opt.onend){ /* 無中文語音時以時間推進 */ setTimeout(fin, Math.max(1500,text.length*220)); }
+}
+/* 依序播放：items=[{lang,text,rate,el}] */
+function seq(items,ondone){
+  stopAll(); var my=seqId, i=0;
+  function next(){
+    if(my!==seqId)return;
+    $$(".now").forEach(function(x){x.classList.remove("now")});
+    if(i>=items.length){ if(ondone)ondone(); return; }
+    var it=items[i++];
+    if(it.el){it.el.classList.add("now"); it.el.scrollIntoView({block:"nearest",behavior:"smooth"});}
+    if(it.wait){ setTimeout(next,it.wait); return; }
+    say(it.text,{lang:it.lang||"ja",rate:it.rate,keep:true,onend:function(){ if(my===seqId) setTimeout(next,it.gap||350); }});
+  }
+  next();
+}
+var tipT=null;
+function tip(msg){ var t=$("#tip"); t.textContent=msg; t.classList.add("on"); clearTimeout(tipT); tipT=setTimeout(function(){t.classList.remove("on")},2600); }
+
+/* ── 錄音 ── */
+function recorder(host,label){
+  host.innerHTML='<div class="rec"><button class="sbtn pri" type="button">● 開始錄音</button><span class="note">先聽一次，再錄自己的聲音對照</span></div>';
+  var b=host.querySelector("button"), msg=host.querySelector("span"), mr=null, chunks=[];
+  b.onclick=function(){
+    if(mr&&mr.state==="recording"){ mr.stop(); return; }
+    if(!navigator.mediaDevices||!window.MediaRecorder){ msg.textContent="這個瀏覽器不支援錄音"; return; }
+    navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+      chunks=[]; mr=new MediaRecorder(st);
+      mr.ondataavailable=function(e){ if(e.data.size)chunks.push(e.data) };
+      mr.onstop=function(){
+        st.getTracks().forEach(function(t){t.stop()});
+        var url=URL.createObjectURL(new Blob(chunks,{type:mr.mimeType||"audio/webm"}));
+        msg.innerHTML='<audio controls src="'+url+'"></audio>';
+        b.textContent="● 再錄一次";
+      };
+      mr.start(); b.textContent="■ 停止"; msg.textContent="錄音中…說完按停止";
+    }).catch(function(){ msg.textContent="沒有取得麥克風權限"; });
+  };
+}
+
+/* ── 分頁 ── */
+var nav=$("#nav"), built={};
+function go(id){
+  stopAll();
+  $$("nav button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.target===id?"true":"false")});
+  $$("section").forEach(function(s){s.hidden=s.id!==id});
+  if(!built[id]&&BUILD[id]){BUILD[id]();built[id]=1}
+  try{history.replaceState(null,"","#"+id.slice(2))}catch(e){}
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+nav.addEventListener("click",function(e){var b=e.target.closest("button[data-target]"); if(b)go(b.dataset.target)});
+document.addEventListener("click",function(e){var b=e.target.closest("[data-jump]"); if(b)go(b.dataset.jump)});
+
+/* ── 標題 ── */
+(function(){var t="日語生活學習單",el=$("#title");for(var i=0;i<t.length;i++){var s=document.createElement("span");s.textContent=t[i];s.style.animationDelay=(i*.06)+"s";el.appendChild(s)}})();
+
+/* ── 進度 ── */
+function cnt(prefix,n){var c=0;for(var i=0;i<n;i++)if(done[prefix+i])c++;return c}
+function renderStats(){
+  var kanaRows=D.kana.length, kd=0; for(var i=0;i<kanaRows;i++) if(done["k"+i])kd++;
+  var dd=D.dlg.filter(function(x){return done["d:"+x.id]}).length;
+  var sd=D.songs.filter(function(x){return done["s:"+x.id]}).length;
+  var pd=D.poems.filter(function(x){return done["p:"+x.id]}).length;
+  var pa=D.para.filter(function(x,i){return done["q"+i]}).length;
+  $("#stats").innerHTML=[["五十音",kd+"／"+kanaRows+" 行"],["生活",cnt("l",100)+"／100"],["旅行",cnt("t",100)+"／100"],["單字",cnt("w",60)+"／60"],["對話",dd+"／12 篇"],["換句話說",pa+"／"+D.para.length],["童謠",sd+"／50"],["詩選",pd+"／50"]]
+    .map(function(x){return '<span class="stat">'+x[0]+' <b>'+x[1]+'</b></span>'}).join("");
+}
+
+/* ── 句子卡 ── */
+function phraseCard(item,key,idx){
+  var c=document.createElement("div"); c.className="pcard"+(isDone(key)?" done":"");
+  c.innerHTML='<div class="phead"><span>'+(idx+1)+'・'+esc(item.cat)+'</span><button class="sbtn mark" type="button" aria-pressed="'+isDone(key)+'">'+(isDone(key)?"已學 ✓":"標記已學")+'</button></div>'+
+    '<div class="pjp">'+esc(item.jp)+'</div><div class="pkana">'+esc(item.kana)+'</div><div class="prom">'+esc(item.romaji)+'</div><div class="pzh">'+esc(item.zh)+'</div>'+
+    '<div class="pbtns"><button class="sbtn pri" data-a="play" type="button">▶ 播放</button><button class="sbtn" data-a="slow" type="button">慢速</button><button class="sbtn" data-a="rec" type="button">🎙 錄音跟讀</button></div><div class="recbox"></div>';
+  c.addEventListener("click",function(e){
+    var b=e.target.closest("button");
+    if(e.target.closest(".pzh")){c.classList.toggle("show");return}
+    if(!b)return;
+    if(b.classList.contains("mark")){var on=!isDone(key);setDone(key,on);b.setAttribute("aria-pressed",on);b.textContent=on?"已學 ✓":"標記已學";c.classList.toggle("done",on);return}
+    if(b.dataset.a==="play")say(item.jp);
+    if(b.dataset.a==="slow")say(item.jp,{rate:.6});
+    if(b.dataset.a==="rec"){var h=c.querySelector(".recbox"); if(h.innerHTML){h.innerHTML="";b.textContent="🎙 錄音跟讀"}else{recorder(h);b.textContent="收起錄音"}}
+  });
+  return c;
+}
+function buildPhrases(host,list,prefix){
+  var cats=["全部"].concat(list.map(function(x){return x.cat}).filter(function(v,i,a){return a.indexOf(v)===i}));
+  var st={cat:"全部",hide:false,undone:false,q:"",shown:20};
+  host.innerHTML='<div class="chips"></div><div class="toolrow"><input class="search" type="search" placeholder="搜尋日文、假名或中文" aria-label="搜尋"><label><input type="checkbox" data-o="hide">遮住中文</label><label><input type="checkbox" data-o="undone">只看未學</label><span class="count"></span></div><div class="plist"></div><button class="btn ghost more" type="button" hidden>載入更多</button>';
+  var chips=host.querySelector(".chips"), pl=host.querySelector(".plist"), more=host.querySelector(".more"), count=host.querySelector(".count");
+  chips.innerHTML=cats.map(function(c){var n=c==="全部"?list.length:list.filter(function(x){return x.cat===c}).length;return '<button class="chip2" data-c="'+esc(c)+'" aria-pressed="'+(c==="全部")+'">'+esc(c)+' '+n+'</button>'}).join("");
+  function draw(){
+    var rows=list.map(function(x,i){return [x,i]}).filter(function(r){
+      var x=r[0]; if(st.cat!=="全部"&&x.cat!==st.cat)return false;
+      if(st.undone&&isDone(prefix+r[1]))return false;
+      if(st.q){var q=st.q.toLowerCase(); if((x.jp+x.kana+x.romaji+x.zh).toLowerCase().indexOf(q)<0)return false}
+      return true});
+    pl.innerHTML=""; pl.classList.toggle("hidezh",st.hide);
+    rows.slice(0,st.shown).forEach(function(r){pl.appendChild(phraseCard(r[0],prefix+r[1],r[1]))});
+    if(!rows.length)pl.innerHTML='<p class="empty">沒有符合的句子。</p>';
+    more.hidden=rows.length<=st.shown; more.textContent="載入更多（還有 "+(rows.length-st.shown)+" 句）";
+    count.textContent="已學 "+cnt(prefix,list.length)+"／"+list.length;
+  }
+  chips.onclick=function(e){var b=e.target.closest("button");if(!b)return;st.cat=b.dataset.c;st.shown=20;$$("button",chips).forEach(function(x){x.setAttribute("aria-pressed",x===b)});draw()};
+  host.querySelector(".search").oninput=function(){st.q=this.value.trim();st.shown=20;draw()};
+  $$("input[data-o]",host).forEach(function(i){i.onchange=function(){st[i.dataset.o]=i.checked;draw()}});
+  more.onclick=function(){st.shown+=20;draw()};
+  draw();
+}
+
+/* ── 今日 ── */
+function dayIndex(){var d=new Date();return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)}
+var WK=["日","一","二","三","四","五","六"];
+function renderToday(){
+  var di=dayIndex(), d=new Date();
+  $("#todayDate").textContent=d.getFullYear()+" 年 "+(d.getMonth()+1)+" 月 "+d.getDate()+" 日（星期"+WK[d.getDay()]+"）";
+  var ri=di%D.kana.length, row=D.kana[ri];
+  var li=[],ti=[],wi=[];for(var k=0;k<5;k++){li.push((di*5+k)%100);ti.push((di*5+k)%100);wi.push((di*5+k)%60)}
+  var items=[
+    ["五十音「"+row.label+"」聽發音",isDone("k"+ri)],
+    ["生活用語 5 句（已學 "+li.filter(function(i){return isDone("l"+i)}).length+"／5）",li.every(function(i){return isDone("l"+i)})],
+    ["旅行用語 5 句（已學 "+ti.filter(function(i){return isDone("t"+i)}).length+"／5）",ti.every(function(i){return isDone("t"+i)})],
+    ["單字 5 個（已學 "+wi.filter(function(i){return isDone("w"+i)}).length+"／5）",wi.every(function(i){return isDone("w"+i)})]];
+  var n=items.filter(function(x){return x[1]}).length;
+  $("#todayCheck").innerHTML=items.map(function(x){return '<li class="'+(x[1]?"ok":"")+'"><span class="box">'+(x[1]?"✓":"")+'</span>'+esc(x[0])+'</li>'}).join("")+
+    '<li class="'+(n===4?"ok":"")+'" style="border-style:dashed"><span class="box">'+(n===4?"★":"")+'</span>'+(n===4?"今天的份量完成了！":"完成 "+n+"／4 項")+'</li>';
+  return {ri:ri,li:li,ti:ti,wi:wi};
+}
+function buildToday(){
+  var t=renderToday(), row=D.kana[t.ri];
+  $("#todayRowName").textContent=row.label;
+  $("#todayKana").innerHTML=row.cells.filter(Boolean).map(function(c){return '<button class="kcell" type="button" data-say="'+esc(c.hira)+'"><b>'+esc(c.hira)+'</b><i>'+esc(c.kata)+'・'+esc(c.romaji)+'</i></button>'}).join("");
+  $("#todayKana").onclick=function(e){var b=e.target.closest("[data-say]");if(b)say(b.dataset.say)};
+  $("#todayKanaDone").onclick=function(){setDone("k"+t.ri,true);tip("「"+row.label+"」記為已學")};
+  var L=$("#todayLife"),T=$("#todayTravel"); L.innerHTML="";T.innerHTML="";
+  t.li.forEach(function(i){L.appendChild(phraseCard(D.life[i],"l"+i,i))});
+  t.ti.forEach(function(i){T.appendChild(phraseCard(D.travel[i],"t"+i,i))});
+  $("#todayWords").innerHTML=t.wi.map(function(i){var w=D.words[i];return '<button type="button" data-w="'+i+'"><b>'+esc(w.jp)+'</b><i>'+esc(w.kana)+'・'+esc(w.zh)+(isDone("w"+i)?" ✓":"")+'</i></button>'}).join("");
+  $("#todayWords").onclick=function(e){var b=e.target.closest("[data-w]");if(!b)return;var i=+b.dataset.w;say(D.words[i].jp);if(!isDone("w"+i)){setDone("w"+i,true);b.querySelector("i").textContent+=" ✓"}};
+}
+
+/* ── 對話 ── */
+var dKind="life", dCur=null, dRole=null;
+function lineHTML(l){
+  var jp=esc(l.jp);
+  (l.highlights||[]).forEach(function(h,hi){
+    var t=esc(h.text), at=jp.indexOf(t);
+    if(at>=0) jp=jp.slice(0,at)+'<button type="button" class="hl" data-h="'+hi+'">'+t+'</button>'+jp.slice(at+t.length);
+  });
+  return jp;
+}
+function buildDlg(){
+  $("#dKind").onclick=function(e){var b=e.target.closest("button");if(!b)return;dKind=b.dataset.k;$$("#dKind button").forEach(function(x){x.setAttribute("aria-pressed",x===b)});dCur=null;drawPick()};
+  drawPick();
+}
+function drawPick(){
+  var list=D.dlg.filter(function(x){return x.kind===dKind});
+  if(!dCur||dCur.kind!==dKind)dCur=list[0];
+  $("#dPick").innerHTML=list.map(function(x){return '<button type="button" data-id="'+x.id+'" aria-pressed="'+(x===dCur)+'"><b>'+esc(x.title)+'</b><i>'+esc(x.scene)+'</i>'+(isDone("d:"+x.id)?'<span class="ok"> ✓ 已學</span>':'')+'</button>'}).join("");
+  $("#dPick").onclick=function(e){var b=e.target.closest("button");if(!b)return;stopAll();dCur=D.dlg.filter(function(x){return x.id===b.dataset.id})[0];dRole=null;drawPick()};
+  drawDlg();
+}
+function drawDlg(){
+  var x=dCur, v=$("#dView"), key="d:"+x.id;
+  v.innerHTML='<h3 style="margin:4px 0 2px">'+esc(x.title)+'</h3><p class="note" style="margin-top:0">'+esc(x.scene)+'・'+esc(x.roles[0])+' × '+esc(x.roles[1])+'</p>'+
+    '<div class="pbtns"><button class="sbtn pri" data-a="all">▶ 整篇播放</button><button class="sbtn" data-a="allslow">慢速整篇</button><button class="sbtn" data-a="stop">■ 停止</button><button class="sbtn mark" data-a="mark" aria-pressed="'+isDone(key)+'">'+(isDone(key)?"已學 ✓":"標記已學")+'</button></div>'+
+    '<div class="role"><b>🎭 角色扮演</b><p class="note" style="margin:4px 0 8px">選一個角色，你的台詞會被遮住、只留中文提示；對方台詞自動播放，輪到你時大聲說出來，說完按「下一句」。</p>'+
+    '<div class="pbtns">'+x.roles.map(function(r,i){return '<button class="sbtn" data-role="'+i+'" aria-pressed="'+(dRole===i)+'">我演「'+esc(r)+'」</button>'}).join("")+'<button class="sbtn pri" data-a="role" '+(dRole==null?"disabled":"")+'>▶ 開始角色扮演</button><button class="sbtn" data-a="next" hidden>下一句 →</button></div></div>'+
+    '<p class="note">粉紅字是重點單字或句型，點一下聽發音、看意思。點任一句可單獨播放。</p>'+
+    '<div id="dLines">'+x.lines.map(function(l,i){return '<div class="dline r'+l.speaker+'" data-i="'+i+'"><div class="who">'+esc(x.roles[l.speaker])+'</div><div><div class="ljp">'+lineHTML(l)+'</div><div class="lkana">'+esc(l.kana)+'</div><div class="lzh">'+esc(l.zh)+'</div></div></div>'}).join("")+'</div>';
+  var lines=$$(".dline",v);
+  v.onclick=function(e){
+    var h=e.target.closest(".hl");
+    if(h){var l=x.lines[+h.closest(".dline").dataset.i], hh=l.highlights[+h.dataset.h]; say(hh.kana); tip(hh.text+"（"+hh.kana+"）＝ "+hh.zh); return}
+    var b=e.target.closest("button");
+    if(b){
+      var a=b.dataset.a;
+      if(b.dataset.role!=null){dRole=+b.dataset.role;stopAll();drawDlg();return}
+      if(a==="all"||a==="allslow"){clearMask();seq(x.lines.map(function(l,i){return {text:l.jp,rate:a==="allslow"?.65:.9,el:lines[i],gap:500}}));return}
+      if(a==="stop"){stopAll();clearMask();return}
+      if(a==="mark"){var on=!isDone(key);setDone(key,on);drawPick();return}
+      if(a==="role"){startRole();return}
+      if(a==="next"){roleNext&&roleNext();return}
+      return;
+    }
+    var dl=e.target.closest(".dline"); if(dl&&!dl.classList.contains("masked")){stopAll();var l=x.lines[+dl.dataset.i];dl.classList.add("now");say(l.jp,{onend:function(){dl.classList.remove("now")}})}
+  };
+  var roleNext=null;
+  function clearMask(){lines.forEach(function(d){d.classList.remove("masked");var y=d.querySelector(".yourturn");if(y)y.remove()});$('[data-a="next"]',v).hidden=true}
+  function startRole(){
+    stopAll(); clearMask(); var my=seqId, i=0, nb=$('[data-a="next"]',v);
+    lines.forEach(function(d,k){ if(x.lines[k].speaker===dRole) d.classList.add("masked"); });
+    function step(){
+      if(my!==seqId)return;
+      lines.forEach(function(d){d.classList.remove("now")});
+      if(i>=x.lines.length){ nb.hidden=true; clearMask(); tip("角色扮演完成！台詞已經顯示，對照看看。"); return; }
+      var k=i++, d=lines[k], l=x.lines[k];
+      d.classList.add("now"); d.scrollIntoView({block:"nearest",behavior:"smooth"});
+      if(l.speaker===dRole){
+        d.querySelector("div:last-child").insertAdjacentHTML("afterbegin",'<span class="yourturn">換你說</span>');
+        nb.hidden=false; roleNext=function(){ nb.hidden=true; d.classList.remove("masked"); var y=d.querySelector(".yourturn"); if(y)y.remove(); say(l.jp,{keep:true,onend:function(){ setTimeout(step,400) }}); };
+      } else { nb.hidden=true; say(l.jp,{keep:true,onend:function(){ setTimeout(step,500) }}); }
+    }
+    step();
+  }
+}
+
+/* ── 換句話說 ── */
+var paraAns=lsGet("lj_para",{});
+function buildPara(){
+  function draw(){
+    var right=D.para.filter(function(q,i){return paraAns[i]===q.answer}).length;
+    $("#paraScore").textContent="已答對 "+right+"／"+D.para.length+" 題。";
+    $("#paraList").innerHTML=D.para.map(function(q,i){
+      var ans=paraAns[i], a=ans!=null;
+      return '<div class="qcard'+(a?" answered":"")+'" data-i="'+i+'"><div class="q"><span class="qnum">第 '+(i+1)+' 題</span><button class="sbtn" data-s="'+i+'" type="button">▶</button></div>'+
+        '<div class="pjp">'+esc(q.original)+'</div><div class="pkana">'+esc(q.kana)+'</div><div class="pzh">意思：'+esc(q.zh)+'。哪一句是同樣的意思？</div>'+
+        '<div class="qopts">'+q.options.map(function(o,j){var cls=a?(j===q.answer?" right":(j===ans?" wrong":"")):"";return '<button class="qopt'+cls+'" data-j="'+j+'" type="button">'+esc(o)+'</button>'}).join("")+'</div>'+
+        '<div class="qnote">💡 '+esc(q.note)+' <button class="sbtn" data-ex="'+i+'" type="button">🔊 再聽說明</button></div></div>';
+    }).join("");
+  }
+  function explain(i){
+    var q=D.para[i], s=q.options[q.answer], ok=paraAns[i]===q.answer;
+    seq([{lang:"zh",text:(ok?"答對了！":"答錯了。")+"原句的意思是「"+q.zh+"」，換句話說可以這樣說："},{text:s},{lang:"zh",text:q.note.replace(/（[ぁ-んァ-ヶー・]+）/g,"")},{lang:"zh",text:"跟著慢慢念一次："},{text:s,rate:.6}]);
+  }
+  $("#paraList").onclick=function(e){
+    var c=e.target.closest(".qcard"); if(!c)return; var i=+c.dataset.i, b=e.target.closest("button"); if(!b)return;
+    if(b.dataset.s!=null){say(D.para[i].original);return}
+    if(b.dataset.ex!=null){explain(i);return}
+    if(b.dataset.j!=null&&paraAns[i]==null){paraAns[i]=+b.dataset.j;lsSet("lj_para",paraAns);if(paraAns[i]===D.para[i].answer)setDone("q"+i,true);draw();explain(i)}
+  };
+  $("#paraReset").onclick=function(){paraAns={};lsSet("lj_para",paraAns);stopAll();draw()};
+  draw();
+}
+
+/* ── 換個字說 ── */
+function buildSwap(){
+  var ti=0, wi=0;
+  $("#swapTpl").innerHTML=D.swap.map(function(t,i){return '<button class="chip2" data-t="'+i+'" aria-pressed="'+(i===0)+'">'+esc(t.title)+'</button>'}).join("");
+  function cur(){var t=D.swap[ti], w=t.words[wi]; return {t:t,w:w,jp:t.template.replace("{word}",w.jp),kana:t.kanaTemplate.replace("{word}",w.kana),zh:t.zh.replace("＿＿",w.zh)}}
+  function draw(){
+    var c=cur(), parts=esc(c.t.template).split("{word}");
+    $("#swapJp").innerHTML=parts[0]+'<mark>'+esc(c.w.jp)+'</mark>'+(parts[1]||"");
+    $("#swapKana").textContent=c.kana; $("#swapZh").textContent=c.zh;
+    $("#swapWords").innerHTML=c.t.words.map(function(w,j){return '<button type="button" data-w="'+j+'" aria-pressed="'+(j===wi)+'"><b>'+esc(w.jp)+'</b><i>'+esc(w.kana)+'・'+esc(w.zh)+'</i></button>'}).join("");
+    $("#swapRecBox").innerHTML=""; $("#swapRec").textContent="🎙 錄音跟讀";
+  }
+  $("#swapTpl").onclick=function(e){var b=e.target.closest("button");if(!b)return;ti=+b.dataset.t;wi=0;$$("#swapTpl button").forEach(function(x){x.setAttribute("aria-pressed",x===b)});draw();say(cur().jp)};
+  $("#swapWords").onclick=function(e){var b=e.target.closest("button");if(!b)return;wi=+b.dataset.w;draw();say(cur().jp)};
+  $("#swapPlay").onclick=function(){say(cur().jp)};
+  $("#swapSlow").onclick=function(){say(cur().jp,{rate:.6})};
+  $("#swapExplain").onclick=function(){var c=cur();seq([{lang:"zh",text:"這個句型是「"+c.t.zh.replace("＿＿","什麼")+"」。把單字換成「"+c.w.zh+"」，就是："},{text:c.jp},{lang:"zh",text:"意思是："+c.zh+"跟著念一次："},{text:c.jp,rate:.65}])};
+  $("#swapRec").onclick=function(){var h=$("#swapRecBox");if(h.innerHTML){h.innerHTML="";this.textContent="🎙 錄音跟讀"}else{recorder(h);this.textContent="收起錄音"}};
+  draw();
+}
+
+/* ── 單字 ── */
+function buildWords(){
+  var mode="card", cat="全部", idx=0, flip=false, quiz=null, score=lsGet("lj_wq",{ok:0,n:0});
+  var cats=["全部"].concat(D.words.map(function(w){return w.cat}).filter(function(v,i,a){return a.indexOf(v)===i}));
+  $("#wCat").innerHTML=cats.map(function(c){return '<button class="chip2" data-c="'+c+'" aria-pressed="'+(c==="全部")+'">'+c+'</button>'}).join("");
+  function pool(){return D.words.map(function(w,i){return i}).filter(function(i){return cat==="全部"||D.words[i].cat===cat})}
+  function draw(){
+    var p=pool(); if(idx>=p.length)idx=0;
+    if(mode==="card"){
+      var i=p[idx], w=D.words[i];
+      $("#wView").innerHTML='<p class="note">'+esc(w.cat)+'・第 '+(idx+1)+'／'+p.length+' 個</p><div class="flash"><div class="fw">'+esc(w.jp)+'</div><div class="fk">'+esc(w.kana)+'・'+esc(w.romaji)+'</div><div class="fz">'+(flip?esc(w.zh):'<button class="sbtn" data-a="flip">看中文意思</button>')+'</div></div>'+
+        '<div class="fbar"><button class="sbtn" data-a="prev">← 上一個</button><button class="sbtn pri" data-a="say">▶ 發音</button><button class="sbtn" data-a="rand">隨機</button><button class="sbtn" data-a="next">下一個 →</button><button class="sbtn mark" data-a="mark" aria-pressed="'+isDone("w"+i)+'">'+(isDone("w"+i)?"已學 ✓":"標記已學")+'</button></div>';
+    } else {
+      if(!quiz||p.indexOf(quiz.i)<0)newQ();
+      var w=D.words[quiz.i];
+      $("#wView").innerHTML='<p class="note">看日文選中文。答對 '+score.ok+'／作答 '+score.n+(score.n?'（'+Math.round(score.ok*100/score.n)+'%）':'')+'</p><div class="flash"><div class="fw">'+esc(w.jp)+'</div><div class="fk">'+(quiz.ans!=null?esc(w.kana)+'・'+esc(w.romaji):'&nbsp;')+'</div></div>'+
+        '<div class="qopts">'+quiz.opts.map(function(o){var cls=quiz.ans!=null?(o===quiz.i?" right":(o===quiz.ans?" wrong":"")):"";return '<button class="qopt'+cls+'" data-o="'+o+'" style="font-family:inherit">'+esc(D.words[o].zh)+'</button>'}).join("")+'</div>'+
+        '<div class="fbar"><button class="sbtn" data-a="say">▶ 聽發音</button><button class="sbtn pri" data-a="nq">下一題 →</button><button class="sbtn" data-a="rs">分數歸零</button></div>';
+    }
+  }
+  function newQ(){
+    var p=pool(), i=p[Math.floor(Math.random()*p.length)], o=[i], all=D.words.map(function(w,k){return k});
+    while(o.length<4){var r=all[Math.floor(Math.random()*all.length)]; if(o.indexOf(r)<0&&D.words[r].zh!==D.words[i].zh)o.push(r)}
+    o.sort(function(){return Math.random()-.5}); quiz={i:i,opts:o,ans:null};
+  }
+  $("#wMode").onclick=function(e){var b=e.target.closest("button");if(!b)return;mode=b.dataset.m;$$("#wMode button").forEach(function(x){x.setAttribute("aria-pressed",x===b)});quiz=null;draw()};
+  $("#wCat").onclick=function(e){var b=e.target.closest("button");if(!b)return;cat=b.dataset.c;idx=0;flip=false;quiz=null;$$("#wCat button").forEach(function(x){x.setAttribute("aria-pressed",x===b)});draw()};
+  $("#wView").onclick=function(e){
+    var b=e.target.closest("button"); if(!b)return; var p=pool(), a=b.dataset.a;
+    if(mode==="card"){
+      var i=p[idx];
+      if(a==="flip"){flip=true;draw()} else if(a==="say")say(D.words[i].jp);
+      else if(a==="prev"){idx=(idx-1+p.length)%p.length;flip=false;draw();say(D.words[p[idx]].jp)}
+      else if(a==="next"){idx=(idx+1)%p.length;flip=false;draw();say(D.words[p[idx]].jp)}
+      else if(a==="rand"){idx=Math.floor(Math.random()*p.length);flip=false;draw();say(D.words[p[idx]].jp)}
+      else if(a==="mark"){setDone("w"+i,!isDone("w"+i));draw()}
+    } else {
+      if(b.dataset.o!=null&&quiz.ans==null){quiz.ans=+b.dataset.o;score.n++;if(quiz.ans===quiz.i){score.ok++;setDone("w"+quiz.i,true)}lsSet("lj_wq",score);draw();say(D.words[quiz.i].jp);return}
+      if(a==="say")say(D.words[quiz.i].jp); else if(a==="nq"){newQ();draw();say(D.words[quiz.i].jp)} else if(a==="rs"){score={ok:0,n:0};lsSet("lj_wq",score);draw()}
+    }
+  };
+  draw();
+}
+
+/* ── 童謠・詩選（共用） ── */
+function buildWorks(o){
+  var st={cat:"全部",theme:"全部",undone:false,q:"",cur:o.list[0]};
+  function key(x){return o.pre+x.id}
+  function filtered(){return o.list.filter(function(x){
+    if(st.cat!=="全部"&&x[o.catKey]!==st.cat)return false;
+    if(o.themeKey&&st.theme!=="全部"&&x[o.themeKey]!==st.theme)return false;
+    if(st.undone&&isDone(key(x)))return false;
+    if(st.q){var s=(x.title+(x.author||"")+(x.zh||"")+x.lines.map(function(l){return l.jp+l.zh}).join("")).toLowerCase();if(s.indexOf(st.q.toLowerCase())<0)return false}
+    return true})}
+  function chips(host,k,vals,state){
+    host.innerHTML=["全部"].concat(vals).map(function(v){var n=v==="全部"?o.list.length:o.list.filter(function(x){return x[k]===v}).length;return '<button class="chip2'+(state==="theme"?" alt":"")+'" data-v="'+esc(v)+'" aria-pressed="'+(v==="全部")+'">'+esc(v)+' '+n+'</button>'}).join("");
+    host.onclick=function(e){var b=e.target.closest("button");if(!b)return;st[state]=b.dataset.v;$$("button",host).forEach(function(x){x.setAttribute("aria-pressed",x===b)});drawList()};
+  }
+  function uniq(k){return o.list.map(function(x){return x[k]}).filter(function(v,i,a){return a.indexOf(v)===i})}
+  chips(o.catHost,o.catKey,uniq(o.catKey),"cat");
+  if(o.themeHost)chips(o.themeHost,o.themeKey,uniq(o.themeKey),"theme");
+  if(o.undone)o.undone.onchange=function(){st.undone=this.checked;drawList()};
+  if(o.search)o.search.oninput=function(){st.q=this.value.trim();drawList()};
+  function drawList(){
+    var f=filtered();
+    if(o.count)o.count.textContent="已學 "+o.list.filter(function(x){return isDone(key(x))}).length+"／"+o.list.length;
+    o.listHost.innerHTML=f.length?f.map(function(x){var n=o.list.indexOf(x)+1;return '<button type="button" data-id="'+x.id+'" aria-pressed="'+(x===st.cur)+'"><b>'+n+'. '+esc(x.title)+'</b><i>'+esc(o.sub(x))+'</i><span class="tag'+(isDone(key(x))?" ok":"")+'">'+(isDone(key(x))?"已學":(x.pd?"全文":"賞析"))+'</span></button>'}).join(""):'<p class="empty">沒有符合的項目。</p>';
+  }
+  o.listHost.onclick=function(e){var b=e.target.closest("button");if(!b)return;stopAll();st.cur=o.list.filter(function(x){return x.id===b.dataset.id})[0];drawList();drawDetail();if(window.innerWidth<760)o.view.scrollIntoView({behavior:"smooth",block:"start"})};
+  function drawDetail(){
+    var x=st.cur, k=key(x), note=(x.note||"");
+    if(!x.pd) note=note.replace(/節錄[^。]*。/g,"");
+    var body=x.pd?
+      '<div class="pbtns"><button class="sbtn pri" data-a="all">▶ 逐句朗讀</button><button class="sbtn" data-a="slow">慢速朗讀</button><button class="sbtn" data-a="stop">■ 停止</button><button class="sbtn mark" data-a="mark" aria-pressed="'+isDone(k)+'">'+(isDone(k)?"已學 ✓":"標記已學")+'</button></div>'+
+      '<div id="wLines">'+x.lines.map(function(l,i){return '<div class="vline" data-i="'+i+'"><div class="ljp">'+hlv(l.jp,x.vocab)+'</div><div class="lkana">'+esc(l.kana)+'</div><div class="lzh">'+esc(l.zh)+'</div></div>'}).join("")+'</div>'
+      :'<div class="cr">這首作品在 1929 年以後發表，'+o.word+'仍受著作權保護，所以這裡不收錄全文，只保留'+(o.word==="歌詞"?"大意":"賞析")+'與重點單字。<br><a href="https://www.youtube.com/results?search_query='+encodeURIComponent(x.title.replace(/（節錄）/,"")+(x.author?" "+x.author:" 童謠"))+'" target="_blank" rel="noopener">在 YouTube 搜尋「'+esc(x.title.replace(/（節錄）/,""))+'」↗</a></div><div class="pbtns" style="margin-top:10px"><button class="sbtn mark" data-a="mark" aria-pressed="'+isDone(k)+'">'+(isDone(k)?"已學 ✓":"標記已學")+'</button></div>';
+    o.view.innerHTML='<h3 class="dtitle">'+esc(x.title)+'</h3><div class="dmeta">'+esc(o.meta(x))+'</div>'+body+
+      (note?'<div class="note2">'+esc(note)+'</div>':'')+
+      (x.vocab&&x.vocab.length?'<h4 style="margin:14px 0 4px">重點單字</h4><div class="vocab">'+x.vocab.map(function(v,i){return '<button class="hl" data-v="'+i+'" type="button">'+esc(v.text)+'</button>'}).join("")+'</div>':'');
+  }
+  function hlv(jp,vocab){var s=esc(jp);(vocab||[]).forEach(function(v,i){var t=esc(v.text),at=s.indexOf(t);if(at>=0&&s.slice(0,at).lastIndexOf("<button")<=s.slice(0,at).lastIndexOf("</button>"))s=s.slice(0,at)+'<button type="button" class="hl" data-v="'+i+'">'+t+'</button>'+s.slice(at+t.length)});return s}
+  o.view.onclick=function(e){
+    var x=st.cur, h=e.target.closest(".hl");
+    if(h){var v=x.vocab[+h.dataset.v];say(v.kana);tip(v.text+"（"+v.kana+"）＝ "+v.zh);return}
+    var b=e.target.closest("button"), lines=$$(".vline",o.view);
+    if(b){var a=b.dataset.a;
+      if(a==="all"||a==="slow")seq(x.lines.map(function(l,i){return {text:l.kana,rate:a==="slow"?.65:.9,el:lines[i],gap:450}}));
+      else if(a==="stop")stopAll();
+      else if(a==="mark"){setDone(key(x),!isDone(key(x)));drawList();drawDetail()}
+      return}
+    var vl=e.target.closest(".vline"); if(vl){stopAll();var l=x.lines[+vl.dataset.i];vl.classList.add("now");say(l.kana,{onend:function(){vl.classList.remove("now")}})}
+  };
+  drawList(); drawDetail();
+}
+
+var BUILD={
+  "t-today":buildToday,
+  "t-life":function(){buildPhrases($('[data-phr="life"]'),D.life,"l")},
+  "t-travel":function(){buildPhrases($('[data-phr="travel"]'),D.travel,"t")},
+  "t-dlg":buildDlg, "t-para":buildPara, "t-swap":buildSwap, "t-words":buildWords,
+  "t-songs":function(){buildWorks({list:D.songs,pre:"s:",word:"歌詞",catKey:"cat",catHost:$("#sCat"),undone:$("#sUndone"),count:$("#sCount"),listHost:$("#sList"),view:$("#sView"),
+     sub:function(x){return x.zh+"・"+x.cat}, meta:function(x){return x.kana+"・"+x.zh+"・"+x.cat}})},
+  "t-poems":function(){buildWorks({list:D.poems,pre:"p:",word:"詩文",catKey:"form",catHost:$("#pForm"),themeKey:"theme",themeHost:$("#pTheme"),undone:$("#pUndone"),search:$("#pSearch"),listHost:$("#pList"),view:$("#pView"),
+     sub:function(x){return x.author+"・"+x.form+"・"+x.theme}, meta:function(x){return x.author+"（"+x.authorKana+"）・"+x.form+"・"+x.theme+(x.excerpt&&x.pd?"・節錄":"")}})}
+};
+
+renderStats();
+var start="t-"+(location.hash||"").slice(1);
+go(BUILD[start]?start:"t-today");
+window.scrollTo(0,0);
+})();
+</script>
+</body>
+</html>

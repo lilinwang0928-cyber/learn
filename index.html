@@ -320,9 +320,9 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
     <h1>唱歌學日文</h1>
     <p class="lede jp">耳先於目，身先於腦——用歌把日語的「拍」唱進身體。</p>
     <div class="stats">
-      <span><b>6</b>份互動學習單</span>
+      <span><b>7</b>份互動學習單</span>
       <span><b>6</b>個延伸資源</span>
-      <span id="progressStat"><b>0</b>／6 已開始練習</span>
+      <span id="progressStat"><b>0</b>／7 已開始練習</span>
     </div>
   </div>
 </header>
@@ -409,6 +409,24 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
       <div class="foot"><span class="pill" data-ls="ep5_days">尚未開始</span><span class="go">進入 ▸</span></div>
     </a>
 
+    <a class="card base" href="life-japanese.html" style="--c:#9C5A2E">
+      <div class="left">
+        <div class="tag">進階篇 · 每日 15 分鐘</div>
+        <div class="ti">日語生活學習單</div>
+        <div class="en">Everyday Japanese · Phrases / Dialogues / Songs / Poems</div>
+        <p class="goal">唱完五首歌，把日語用進生活：每天自動換一組「五十音一行＋生活 5 句＋旅行 5 句＋單字 5 個」，再加 12 篇情境對話與角色扮演、換句話說、換個字說，以及童謠與俳句、短歌、近代詩。</p>
+      </div>
+      <div class="right">
+        <ul>
+          <li>生活 100 句、旅行 100 句：分類、搜尋、遮中文、錄音跟讀</li>
+          <li>12 篇對話：整篇朗讀，或選一個角色和電腦對話</li>
+          <li>換句話說 16 題、換個字說 8 個句型、單字 60 個</li>
+          <li>童謠 50 選、詩選 50 則：逐句朗讀與重點單字</li>
+        </ul>
+        <div class="foot"><span class="pill" data-ls="lj_days">尚未開始</span><span class="go">進入 ▸</span></div>
+      </div>
+    </a>
+
   </div>
 </section>
 
@@ -482,7 +500,7 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
     <div class="row"><span class="from">完全零基礎</span><span class="arr">→</span><span class="to">先看影片 <b>① 從零開始學日文</b>，再進基礎篇</span></div>
     <div class="row"><span class="from">學完基礎篇</span><span class="arr">→</span><span class="to">到 <b>五十音道場</b> 每天複習假名卡</span></div>
     <div class="row"><span class="from">聽得懂字、聽不出句子</span><span class="arr">→</span><span class="to">影片 <b>④ 保母級聽力訓練</b></span></div>
-    <div class="row"><span class="from">唱完 EP1～EP5</span><span class="arr">→</span><span class="to">影片 <b>② 加強日語會話能力</b>，把單字放進句子</span></div>
+    <div class="row"><span class="from">唱完 EP1～EP5</span><span class="arr">→</span><span class="to"><b>進階篇 日語生活學習單</b>，每天 15 分鐘練句子與對話；再看影片 <b>② 加強日語會話能力</b></span></div>
     <div class="row"><span class="from">要出國、想馬上用</span><span class="arr">→</span><span class="to">影片 <b>③ 旅遊日語</b>，用上數字、日期、星期</span></div>
     <div class="row"><span class="from">想學句子與文法</span><span class="arr">→</span><span class="to">進 <b>Iku老師日文</b> 的 N5 文法與單字</span></div>
     <div class="row"><span class="from">想練口說</span><span class="arr">→</span><span class="to">Iku老師的 <b>影子跟讀</b>，搭配各集錄音功能對照</span></div>
@@ -500,7 +518,7 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
   </div>
 </section>
 
-<footer class="jp">唱歌學日文 系列總覽 · 基礎篇＋五集＋延伸學習 · build 2026-12-09b</footer>
+<footer class="jp">唱歌學日文 系列總覽 · 基礎篇＋五集＋延伸學習 · build 2026-12-13</footer>
 </div>
 
 <!-- 影片視窗 -->
@@ -532,6 +550,7 @@ var STOPS=[
   {href:"ep3-days-of-month.html",      lbl:"日期",   sub:"EP3",    c:"#C9502F", ls:"ep3_days"},
   {href:"ep4-days-of-week.html",       lbl:"星期",   sub:"EP4",    c:"#4A3F78", ls:"ep4_days"},
   {href:"ep5-numbers-1-100.html",      lbl:"數字",   sub:"EP5",    c:"#1E8C80", ls:"ep5_days"},
+  {href:"life-japanese.html",         lbl:"生活",   sub:"進階",   c:"#9C5A2E", ls:"lj_days"},
   {href:"#h-ext",                      lbl:"延伸",   sub:"BEYOND", c:"#D2921C", ls:null}
 ];
 var NS="http://www.w3.org/2000/svg";
@@ -572,7 +591,7 @@ STOPS.forEach(function(s,i){
   var t2=el("text",{x:x,y:194,"class":"sub"},a); t2.textContent=s.sub;
   if(n){ var t3=el("text",{x:x,y:218,"class":"done"},a); t3.textContent="✓ "+n+" 天"; }
 });
-document.getElementById("progressStat").innerHTML="<b>"+started+"</b>／6 已開始練習";
+document.getElementById("progressStat").innerHTML="<b>"+started+"</b>／7 已開始練習";
 
 /* ── 入口卡天數 ── */
 document.querySelectorAll(".pill[data-ls]").forEach(function(p){
