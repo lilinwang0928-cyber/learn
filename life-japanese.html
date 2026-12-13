@@ -414,6 +414,26 @@ nav button small{display:block;font-size:.62rem;opacity:.75;font-weight:400;lett
 .cr{margin-top:6px;padding:12px;border:1px dashed var(--c);border-radius:10px;font-size:.88rem;background:#FFFBF5}
 .cr a{color:var(--c-d);font-weight:700}
 .empty{color:var(--muted);font-size:.9rem;padding:12px}
+/* 跟讀錄音 */
+.rec{flex-direction:column;align-items:stretch}
+.rec .rbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rec .rmsg{font-size:.82rem;color:var(--muted)}
+.rec .rmsg.live{color:var(--ng);font-weight:700}
+.rec .rmsg.live::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ng);margin-right:6px;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+.rec .rout{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rec .rout:empty{display:none}
+.rec a.sbtn{text-decoration:none;display:inline-flex;align-items:center}
+.recbar{border:1px solid var(--rule);border-radius:12px;padding:10px 12px;margin:10px 0;background:#FFFBF5}
+.recbar>b{font-size:.92rem}
+.recbar .note{margin:4px 0 6px}
+.sel{box-shadow:inset 4px 0 0 var(--c2)}
+.myrec{font:inherit;font-size:.78rem;border:1px solid var(--c);color:var(--c-d);background:#fff;border-radius:999px;padding:3px 12px;cursor:pointer;font-weight:700}
+.reclog{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.reclog li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;border:1px solid var(--rule);border-radius:10px;padding:8px 10px;background:#fff}
+.reclog .rl{flex:1 1 180px;font-size:.86rem}
+.reclog .rl small{display:block;color:var(--muted);font-size:.74rem}
+.reclog audio{height:34px;max-width:100%}
 </style>
 </head>
 <body>
@@ -426,7 +446,7 @@ nav button small{display:block;font-size:.62rem;opacity:.75;font-weight:400;lett
     <div>
       <p class="eyebrow">唱歌學日文 · 進階篇</p>
       <h1 class="jp" id="title"></h1>
-      <p class="sub">每日 15 分鐘：生活與旅行 200 句、12 篇對話、單字、童謠與詩</p>
+      <p class="sub">每日 15 分鐘：生活與旅行 200 句、12 篇對話、單字、童謠與詩——每一項都能跟讀錄音</p>
     </div>
   </div>
 </header>
@@ -444,6 +464,11 @@ nav button small{display:block;font-size:.62rem;opacity:.75;font-weight:400;lett
 </nav>
 
 <div class="stats" id="stats"></div>
+<div class="card" id="recPanel" hidden>
+  <h2>我的跟讀錄音</h2>
+  <p class="note">這次打開網頁後錄的聲音都在這裡，可以回放、和原音對照，或下載保存。重新整理或關閉網頁後就會清空，想留下來請先下載。</p>
+  <ul class="reclog" id="recLog"></ul>
+</div>
 
 <!-- 今日 -->
 <section id="t-today">
@@ -458,6 +483,7 @@ nav button small{display:block;font-size:.62rem;opacity:.75;font-weight:400;lett
     <div class="krow" id="todayKana"></div>
     <a class="btn ghost" href="kana-gojuon.html" style="text-decoration:none;display:inline-block">去基礎篇練寫字 →</a>
     <button class="btn" id="todayKanaDone" type="button">這一行我會了 ✓</button>
+    <div class="recbar"><b>🎙 跟讀錄音</b><p class="note">先聽這一行，再錄自己唸一次。</p><div id="todayKanaRec"></div></div>
   </div>
   <div class="card"><h3 style="margin-top:0">今日生活用語 5 句</h3><div class="plist" id="todayLife"></div></div>
   <div class="card"><h3 style="margin-top:0">今日旅行用語 5 句</h3><div class="plist" id="todayTravel"></div></div>
@@ -515,7 +541,7 @@ nav button small{display:block;font-size:.62rem;opacity:.75;font-weight:400;lett
         <button class="sbtn pri" id="swapPlay" type="button">▶ 播放</button>
         <button class="sbtn" id="swapSlow" type="button">慢速</button>
         <button class="sbtn" id="swapExplain" type="button">🔊 聽中文說明</button>
-        <button class="sbtn" id="swapRec" type="button">🎙 錄音跟讀</button>
+        <button class="sbtn" id="swapRec" type="button">🎙 跟讀錄音</button>
       </div>
       <div id="swapRecBox"></div>
     </div>
@@ -564,7 +590,7 @@ nav button small{display:block;font-size:.62rem;opacity:.75;font-weight:400;lett
   <a class="prev" href="ep5-numbers-1-100.html"><small>← 上一站</small><b>EP5 数字の歌</b></a>
   <a class="next" href="index.html#h-ext"><small>下一站 →</small><b>延伸學習</b></a>
 </div>
-<footer class="jp">唱歌學日文 進階篇 日語生活學習單 · build 2026-12-13</footer>
+<footer class="jp">唱歌學日文 進階篇 日語生活學習單 · build 2026-12-13b</footer>
 </div>
 <div class="tip" id="tip" role="status" aria-live="polite"></div>
 
@@ -630,30 +656,66 @@ var tipT=null;
 function tip(msg){ var t=$("#tip"); t.textContent=msg; t.classList.add("on"); clearTimeout(tipT); tipT=setTimeout(function(){t.classList.remove("on")},2600); }
 
 /* ── 錄音 ── */
-function recorder(host,label){
-  host.innerHTML='<div class="rec"><button class="sbtn pri" type="button">● 開始錄音</button><span class="note">先聽一次，再錄自己的聲音對照</span></div>';
-  var b=host.querySelector("button"), msg=host.querySelector("span"), mr=null, chunks=[];
-  b.onclick=function(){
-    if(mr&&mr.state==="recording"){ mr.stop(); return; }
-    if(!navigator.mediaDevices||!window.MediaRecorder){ msg.textContent="這個瀏覽器不支援錄音"; return; }
+var RECS=[], ACTIVE=null;
+function recExt(t){return /mp4|aac|m4a/.test(t)?"m4a":(/ogg/.test(t)?"ogg":"webm")}
+function playTxt(t,cb){ if(Array.isArray(t)) seq(t.map(function(x){return {text:x,gap:450}}),cb); else { stopAll(); say(t,{keep:true,onend:cb}); } }
+/* o.label: 文字或函式；o.text: 原音（字串、陣列或函式），有原音才顯示「先聽再錄」 */
+function recorder(host,o){
+  o=o||{};
+  var hasTxt=!!o.text;
+  host.innerHTML='<div class="rec"><div class="rbtns"><button class="sbtn pri" data-r="rec" type="button">● 錄音</button>'+
+    (hasTxt?'<button class="sbtn" data-r="shadow" type="button">🎧 先聽再錄</button>':'')+
+    '<span class="rmsg">'+(o.hint||(hasTxt?"按「先聽再錄」：先播原音，播完自動開始錄音。":"按「錄音」開始，說完再按一次停止。"))+'</span></div><div class="rout"></div></div>';
+  var rb=host.querySelector('[data-r="rec"]'), sb=host.querySelector('[data-r="shadow"]'), msg=host.querySelector(".rmsg"), out=host.querySelector(".rout"), mr=null, chunks=[], busy=false, listening=0;
+  function lab(){return typeof o.label==="function"?o.label():(o.label||"跟讀錄音")}
+  function txt(){return typeof o.text==="function"?o.text():o.text}
+  function setMsg(t,live){msg.textContent=t;msg.classList.toggle("live",!!live)}
+  function start(){
+    if(!navigator.mediaDevices||!window.MediaRecorder){ setMsg("這個瀏覽器不支援錄音，請改用 Chrome、Edge 或 iPhone 的 Safari。"); return; }
+    busy=true;
     navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
-      chunks=[]; mr=new MediaRecorder(st);
+      chunks=[]; mr=new MediaRecorder(st); var l=lab();
       mr.ondataavailable=function(e){ if(e.data.size)chunks.push(e.data) };
       mr.onstop=function(){
-        st.getTracks().forEach(function(t){t.stop()});
-        var url=URL.createObjectURL(new Blob(chunks,{type:mr.mimeType||"audio/webm"}));
-        msg.innerHTML='<audio controls src="'+url+'"></audio>';
-        b.textContent="● 再錄一次";
+        busy=false; ACTIVE=null; st.getTracks().forEach(function(t){t.stop()});
+        var type=mr.mimeType||"audio/webm", url=URL.createObjectURL(new Blob(chunks,{type:type})), d=new Date();
+        var name="跟讀_"+l.replace(/[\\/:*?"<>|\s]+/g,"_").slice(0,30)+"."+recExt(type);
+        RECS.unshift({label:l,url:url,name:name,text:txt(),time:("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)});
+        out.innerHTML='<audio controls src="'+url+'"></audio>'+(hasTxt?'<button class="sbtn" data-r="orig" type="button">🔊 對照原音</button>':'')+'<a class="sbtn" href="'+url+'" download="'+esc(name)+'">⬇ 下載</a>';
+        rb.textContent="● 再錄一次"; setMsg("錄好了！先聽自己的，再按「對照原音」比較看看。"); renderRecs();
       };
-      mr.start(); b.textContent="■ 停止"; msg.textContent="錄音中…說完按停止";
-    }).catch(function(){ msg.textContent="沒有取得麥克風權限"; });
+      mr.start(); rb.textContent="■ 停止"; setMsg("錄音中…說完按「停止」",true);
+      ACTIVE=function(){ if(mr&&mr.state==="recording")mr.stop(); };
+    }).catch(function(){ busy=false; setMsg("沒有取得麥克風權限。請在瀏覽器設定允許麥克風後再試。"); });
+  }
+  rb.onclick=function(){
+    if(mr&&mr.state==="recording"){mr.stop();return}
+    if(listening){ listening=0; stopAll(); busy=false; }   /* 正在聽原音時按錄音：直接開始錄 */
+    if(busy)return; stopAll(); start();
   };
+  if(sb) sb.onclick=function(){
+    if(busy||listening||(mr&&mr.state==="recording"))return;
+    if(ACTIVE)ACTIVE();
+    var tok=listening=Date.now(); setMsg("先聽原音…（想直接開始可按「錄音」）");
+    playTxt(txt(),function(){ if(listening!==tok)return; listening=0; setMsg("換你說！",true); start(); });
+  };
+  out.onclick=function(e){ var b=e.target.closest('[data-r="orig"]'); if(b) playTxt(txt()); };
 }
+function toggleRec(btn,box,o){ if(box.innerHTML){box.innerHTML="";btn.textContent=btn.dataset.lab||"🎙 跟讀錄音"}else{btn.dataset.lab=btn.textContent;recorder(box,o);btn.textContent="收起錄音"} }
+function renderRecs(){
+  var b=$("#myRecBtn"); if(b) b.textContent="🎙 我的錄音 "+RECS.length;
+  var ul=$("#recLog"); if(!ul)return;
+  ul.innerHTML=RECS.length?RECS.map(function(r,i){return '<li><span class="rl">'+esc(r.label)+'<small>'+r.time+'</small></span><audio controls src="'+r.url+'"></audio>'+(r.text?'<button class="sbtn" data-o="'+i+'" type="button">🔊 原音</button>':'')+'<a class="sbtn" href="'+r.url+'" download="'+esc(r.name)+'">⬇ 下載</a></li>'}).join(""):'<li class="empty" style="border:0;background:none">還沒有錄音。到任何一頁按「🎙 跟讀錄音」試試看。</li>';
+}
+document.addEventListener("click",function(e){
+  var o=e.target.closest("#recLog [data-o]"); if(o){playTxt(RECS[+o.dataset.o].text);return}
+  if(e.target.closest("#myRecBtn")){var pn=$("#recPanel");pn.hidden=!pn.hidden;renderRecs();if(!pn.hidden)pn.scrollIntoView({behavior:"smooth",block:"start"})}
+});
 
 /* ── 分頁 ── */
 var nav=$("#nav"), built={};
 function go(id){
-  stopAll();
+  stopAll(); if(ACTIVE)ACTIVE();
   $$("nav button").forEach(function(b){b.setAttribute("aria-selected",b.dataset.target===id?"true":"false")});
   $$("section").forEach(function(s){s.hidden=s.id!==id});
   if(!built[id]&&BUILD[id]){BUILD[id]();built[id]=1}
@@ -675,7 +737,7 @@ function renderStats(){
   var pd=D.poems.filter(function(x){return done["p:"+x.id]}).length;
   var pa=D.para.filter(function(x,i){return done["q"+i]}).length;
   $("#stats").innerHTML=[["五十音",kd+"／"+kanaRows+" 行"],["生活",cnt("l",100)+"／100"],["旅行",cnt("t",100)+"／100"],["單字",cnt("w",60)+"／60"],["對話",dd+"／12 篇"],["換句話說",pa+"／"+D.para.length],["童謠",sd+"／50"],["詩選",pd+"／50"]]
-    .map(function(x){return '<span class="stat">'+x[0]+' <b>'+x[1]+'</b></span>'}).join("");
+    .map(function(x){return '<span class="stat">'+x[0]+' <b>'+x[1]+'</b></span>'}).join("")+'<button class="myrec" id="myRecBtn" type="button">🎙 我的錄音 '+RECS.length+'</button>';
 }
 
 /* ── 句子卡 ── */
@@ -683,7 +745,7 @@ function phraseCard(item,key,idx){
   var c=document.createElement("div"); c.className="pcard"+(isDone(key)?" done":"");
   c.innerHTML='<div class="phead"><span>'+(idx+1)+'・'+esc(item.cat)+'</span><button class="sbtn mark" type="button" aria-pressed="'+isDone(key)+'">'+(isDone(key)?"已學 ✓":"標記已學")+'</button></div>'+
     '<div class="pjp">'+esc(item.jp)+'</div><div class="pkana">'+esc(item.kana)+'</div><div class="prom">'+esc(item.romaji)+'</div><div class="pzh">'+esc(item.zh)+'</div>'+
-    '<div class="pbtns"><button class="sbtn pri" data-a="play" type="button">▶ 播放</button><button class="sbtn" data-a="slow" type="button">慢速</button><button class="sbtn" data-a="rec" type="button">🎙 錄音跟讀</button></div><div class="recbox"></div>';
+    '<div class="pbtns"><button class="sbtn pri" data-a="play" type="button">▶ 播放</button><button class="sbtn" data-a="slow" type="button">慢速</button><button class="sbtn" data-a="rec" type="button">🎙 跟讀錄音</button></div><div class="recbox"></div>';
   c.addEventListener("click",function(e){
     var b=e.target.closest("button");
     if(e.target.closest(".pzh")){c.classList.toggle("show");return}
@@ -691,7 +753,7 @@ function phraseCard(item,key,idx){
     if(b.classList.contains("mark")){var on=!isDone(key);setDone(key,on);b.setAttribute("aria-pressed",on);b.textContent=on?"已學 ✓":"標記已學";c.classList.toggle("done",on);return}
     if(b.dataset.a==="play")say(item.jp);
     if(b.dataset.a==="slow")say(item.jp,{rate:.6});
-    if(b.dataset.a==="rec"){var h=c.querySelector(".recbox"); if(h.innerHTML){h.innerHTML="";b.textContent="🎙 錄音跟讀"}else{recorder(h);b.textContent="收起錄音"}}
+    if(b.dataset.a==="rec"){toggleRec(b,c.querySelector(".recbox"),{label:item.jp,text:item.jp})}
   });
   return c;
 }
@@ -744,6 +806,7 @@ function buildToday(){
   $("#todayKana").innerHTML=row.cells.filter(Boolean).map(function(c){return '<button class="kcell" type="button" data-say="'+esc(c.hira)+'"><b>'+esc(c.hira)+'</b><i>'+esc(c.kata)+'・'+esc(c.romaji)+'</i></button>'}).join("");
   $("#todayKana").onclick=function(e){var b=e.target.closest("[data-say]");if(b)say(b.dataset.say)};
   $("#todayKanaDone").onclick=function(){setDone("k"+t.ri,true);tip("「"+row.label+"」記為已學")};
+  recorder($("#todayKanaRec"),{label:"五十音 "+row.label,text:row.cells.filter(Boolean).map(function(c){return c.hira})});
   var L=$("#todayLife"),T=$("#todayTravel"); L.innerHTML="";T.innerHTML="";
   t.li.forEach(function(i){L.appendChild(phraseCard(D.life[i],"l"+i,i))});
   t.ti.forEach(function(i){T.appendChild(phraseCard(D.travel[i],"t"+i,i))});
@@ -778,9 +841,11 @@ function drawDlg(){
     '<div class="pbtns"><button class="sbtn pri" data-a="all">▶ 整篇播放</button><button class="sbtn" data-a="allslow">慢速整篇</button><button class="sbtn" data-a="stop">■ 停止</button><button class="sbtn mark" data-a="mark" aria-pressed="'+isDone(key)+'">'+(isDone(key)?"已學 ✓":"標記已學")+'</button></div>'+
     '<div class="role"><b>🎭 角色扮演</b><p class="note" style="margin:4px 0 8px">選一個角色，你的台詞會被遮住、只留中文提示；對方台詞自動播放，輪到你時大聲說出來，說完按「下一句」。</p>'+
     '<div class="pbtns">'+x.roles.map(function(r,i){return '<button class="sbtn" data-role="'+i+'" aria-pressed="'+(dRole===i)+'">我演「'+esc(r)+'」</button>'}).join("")+'<button class="sbtn pri" data-a="role" '+(dRole==null?"disabled":"")+'>▶ 開始角色扮演</button><button class="sbtn" data-a="next" hidden>下一句 →</button></div></div>'+
-    '<p class="note">粉紅字是重點單字或句型，點一下聽發音、看意思。點任一句可單獨播放。</p>'+
+    '<div class="recbar"><b>🎙 跟讀錄音</b><p class="note" id="dRecHint">先點選下面任一句，再按「先聽再錄」練那一句；沒有選句子時就錄整篇。</p><div id="dRec"></div></div>'+
+    '<p class="note">粉紅字是重點單字或句型，點一下聽發音、看意思。點任一句可單獨播放，同時選定為錄音的句子。</p>'+
     '<div id="dLines">'+x.lines.map(function(l,i){return '<div class="dline r'+l.speaker+'" data-i="'+i+'"><div class="who">'+esc(x.roles[l.speaker])+'</div><div><div class="ljp">'+lineHTML(l)+'</div><div class="lkana">'+esc(l.kana)+'</div><div class="lzh">'+esc(l.zh)+'</div></div></div>'}).join("")+'</div>';
-  var lines=$$(".dline",v);
+  var lines=$$(".dline",v), dSel=null;
+  recorder($("#dRec",v),{label:function(){return x.title+(dSel==null?"（整篇）":"・第 "+(dSel+1)+" 句")},text:function(){return dSel==null?x.lines.map(function(l){return l.jp}):x.lines[dSel].jp}});
   v.onclick=function(e){
     var h=e.target.closest(".hl");
     if(h){var l=x.lines[+h.closest(".dline").dataset.i], hh=l.highlights[+h.dataset.h]; say(hh.kana); tip(hh.text+"（"+hh.kana+"）＝ "+hh.zh); return}
@@ -795,7 +860,10 @@ function drawDlg(){
       if(a==="next"){roleNext&&roleNext();return}
       return;
     }
-    var dl=e.target.closest(".dline"); if(dl&&!dl.classList.contains("masked")){stopAll();var l=x.lines[+dl.dataset.i];dl.classList.add("now");say(l.jp,{onend:function(){dl.classList.remove("now")}})}
+    var dl=e.target.closest(".dline"); if(dl&&!dl.classList.contains("masked")){stopAll();var di=+dl.dataset.i,l=x.lines[di];
+      if(dSel===di){dSel=null;dl.classList.remove("sel");$("#dRecHint",v).textContent="目前錄音對象：整篇對話。點一句可改成只練那一句。"}
+      else{lines.forEach(function(q){q.classList.remove("sel")});dSel=di;dl.classList.add("sel");$("#dRecHint",v).textContent="目前錄音對象：第 "+(di+1)+" 句（"+x.roles[l.speaker]+"）。再點一次可取消，改錄整篇。"}
+      dl.classList.add("now");say(l.jp,{onend:function(){dl.classList.remove("now")}})}
   };
   var roleNext=null;
   function clearMask(){lines.forEach(function(d){d.classList.remove("masked");var y=d.querySelector(".yourturn");if(y)y.remove()});$('[data-a="next"]',v).hidden=true}
@@ -828,7 +896,7 @@ function buildPara(){
       return '<div class="qcard'+(a?" answered":"")+'" data-i="'+i+'"><div class="q"><span class="qnum">第 '+(i+1)+' 題</span><button class="sbtn" data-s="'+i+'" type="button">▶</button></div>'+
         '<div class="pjp">'+esc(q.original)+'</div><div class="pkana">'+esc(q.kana)+'</div><div class="pzh">意思：'+esc(q.zh)+'。哪一句是同樣的意思？</div>'+
         '<div class="qopts">'+q.options.map(function(o,j){var cls=a?(j===q.answer?" right":(j===ans?" wrong":"")):"";return '<button class="qopt'+cls+'" data-j="'+j+'" type="button">'+esc(o)+'</button>'}).join("")+'</div>'+
-        '<div class="qnote">💡 '+esc(q.note)+' <button class="sbtn" data-ex="'+i+'" type="button">🔊 再聽說明</button></div></div>';
+        '<div class="qnote">💡 '+esc(q.note)+' <button class="sbtn" data-ex="'+i+'" type="button">🔊 再聽說明</button> <button class="sbtn" data-rc="'+i+'" type="button">🎙 跟讀錄音</button><div class="recbox"></div></div></div>';
     }).join("");
   }
   function explain(i){
@@ -839,6 +907,7 @@ function buildPara(){
     var c=e.target.closest(".qcard"); if(!c)return; var i=+c.dataset.i, b=e.target.closest("button"); if(!b)return;
     if(b.dataset.s!=null){say(D.para[i].original);return}
     if(b.dataset.ex!=null){explain(i);return}
+    if(b.dataset.rc!=null){var q=D.para[i];toggleRec(b,c.querySelector(".recbox"),{label:"換句話說 "+q.options[q.answer],text:[q.original,q.options[q.answer]]});return}
     if(b.dataset.j!=null&&paraAns[i]==null){paraAns[i]=+b.dataset.j;lsSet("lj_para",paraAns);if(paraAns[i]===D.para[i].answer)setDone("q"+i,true);draw();explain(i)}
   };
   $("#paraReset").onclick=function(){paraAns={};lsSet("lj_para",paraAns);stopAll();draw()};
@@ -862,7 +931,7 @@ function buildSwap(){
   $("#swapPlay").onclick=function(){say(cur().jp)};
   $("#swapSlow").onclick=function(){say(cur().jp,{rate:.6})};
   $("#swapExplain").onclick=function(){var c=cur();seq([{lang:"zh",text:"這個句型是「"+c.t.zh.replace("＿＿","什麼")+"」。把單字換成「"+c.w.zh+"」，就是："},{text:c.jp},{lang:"zh",text:"意思是："+c.zh+"跟著念一次："},{text:c.jp,rate:.65}])};
-  $("#swapRec").onclick=function(){var h=$("#swapRecBox");if(h.innerHTML){h.innerHTML="";this.textContent="🎙 錄音跟讀"}else{recorder(h);this.textContent="收起錄音"}};
+  $("#swapRec").onclick=function(){toggleRec(this,$("#swapRecBox"),{label:function(){return cur().jp},text:function(){return cur().jp}})};
   draw();
 }
 
@@ -877,7 +946,9 @@ function buildWords(){
     if(mode==="card"){
       var i=p[idx], w=D.words[i];
       $("#wView").innerHTML='<p class="note">'+esc(w.cat)+'・第 '+(idx+1)+'／'+p.length+' 個</p><div class="flash"><div class="fw">'+esc(w.jp)+'</div><div class="fk">'+esc(w.kana)+'・'+esc(w.romaji)+'</div><div class="fz">'+(flip?esc(w.zh):'<button class="sbtn" data-a="flip">看中文意思</button>')+'</div></div>'+
-        '<div class="fbar"><button class="sbtn" data-a="prev">← 上一個</button><button class="sbtn pri" data-a="say">▶ 發音</button><button class="sbtn" data-a="rand">隨機</button><button class="sbtn" data-a="next">下一個 →</button><button class="sbtn mark" data-a="mark" aria-pressed="'+isDone("w"+i)+'">'+(isDone("w"+i)?"已學 ✓":"標記已學")+'</button></div>';
+        '<div class="fbar"><button class="sbtn" data-a="prev">← 上一個</button><button class="sbtn pri" data-a="say">▶ 發音</button><button class="sbtn" data-a="rand">隨機</button><button class="sbtn" data-a="next">下一個 →</button><button class="sbtn mark" data-a="mark" aria-pressed="'+isDone("w"+i)+'">'+(isDone("w"+i)?"已學 ✓":"標記已學")+'</button></div>'+
+        '<div class="recbar"><b>🎙 跟讀錄音</b><div id="wRec"></div></div>';
+      recorder($("#wRec"),{label:"單字 "+w.jp,text:w.jp});
     } else {
       if(!quiz||p.indexOf(quiz.i)<0)newQ();
       var w=D.words[quiz.i];
@@ -942,10 +1013,14 @@ function buildWorks(o){
       '<div class="pbtns"><button class="sbtn pri" data-a="all">▶ 逐句朗讀</button><button class="sbtn" data-a="slow">慢速朗讀</button><button class="sbtn" data-a="stop">■ 停止</button><button class="sbtn mark" data-a="mark" aria-pressed="'+isDone(k)+'">'+(isDone(k)?"已學 ✓":"標記已學")+'</button></div>'+
       '<div id="wLines">'+x.lines.map(function(l,i){return '<div class="vline" data-i="'+i+'"><div class="ljp">'+hlv(l.jp,x.vocab)+'</div><div class="lkana">'+esc(l.kana)+'</div><div class="lzh">'+esc(l.zh)+'</div></div>'}).join("")+'</div>'
       :'<div class="cr">這首作品在 1929 年以後發表，'+o.word+'仍受著作權保護，所以這裡不收錄全文，只保留'+(o.word==="歌詞"?"大意":"賞析")+'與重點單字。<br><a href="https://www.youtube.com/results?search_query='+encodeURIComponent(x.title.replace(/（節錄）/,"")+(x.author?" "+x.author:" 童謠"))+'" target="_blank" rel="noopener">在 YouTube 搜尋「'+esc(x.title.replace(/（節錄）/,""))+'」↗</a></div><div class="pbtns" style="margin-top:10px"><button class="sbtn mark" data-a="mark" aria-pressed="'+isDone(k)+'">'+(isDone(k)?"已學 ✓":"標記已學")+'</button></div>';
-    o.view.innerHTML='<h3 class="dtitle">'+esc(x.title)+'</h3><div class="dmeta">'+esc(o.meta(x))+'</div>'+body+
+    var recHtml='<div class="recbar"><b>🎙 跟讀錄音</b><p class="note" id="wRecHint">'+(x.pd?'先點選一行再按「先聽再錄」練那一行；沒有選的時候就錄整首。':'沒有收錄全文，可以邊播 YouTube 邊跟著唱，錄下來對照。')+'</p><div id="wkRec"></div></div>';
+    o.view.innerHTML='<h3 class="dtitle">'+esc(x.title)+'</h3><div class="dmeta">'+esc(o.meta(x))+'</div>'+body+recHtml+
       (note?'<div class="note2">'+esc(note)+'</div>':'')+
       (x.vocab&&x.vocab.length?'<h4 style="margin:14px 0 4px">重點單字</h4><div class="vocab">'+x.vocab.map(function(v,i){return '<button class="hl" data-v="'+i+'" type="button">'+esc(v.text)+'</button>'}).join("")+'</div>':'');
+    wSel=null;
+    recorder($("#wkRec",o.view),x.pd?{label:function(){return x.title+(wSel==null?"（全文）":"・第 "+(wSel+1)+" 行")},text:function(){return wSel==null?x.lines.map(function(l){return l.kana}):x.lines[wSel].kana}}:{label:x.title+"（跟唱）"});
   }
+  var wSel=null;
   function hlv(jp,vocab){var s=esc(jp);(vocab||[]).forEach(function(v,i){var t=esc(v.text),at=s.indexOf(t);if(at>=0&&s.slice(0,at).lastIndexOf("<button")<=s.slice(0,at).lastIndexOf("</button>"))s=s.slice(0,at)+'<button type="button" class="hl" data-v="'+i+'">'+t+'</button>'+s.slice(at+t.length)});return s}
   o.view.onclick=function(e){
     var x=st.cur, h=e.target.closest(".hl");
@@ -956,7 +1031,10 @@ function buildWorks(o){
       else if(a==="stop")stopAll();
       else if(a==="mark"){setDone(key(x),!isDone(key(x)));drawList();drawDetail()}
       return}
-    var vl=e.target.closest(".vline"); if(vl){stopAll();var l=x.lines[+vl.dataset.i];vl.classList.add("now");say(l.kana,{onend:function(){vl.classList.remove("now")}})}
+    var vl=e.target.closest(".vline"); if(vl){stopAll();var vi=+vl.dataset.i,l=x.lines[vi];
+      if(wSel===vi){wSel=null;vl.classList.remove("sel");$("#wRecHint",o.view).textContent="目前錄音對象：全文。點一行可改成只練那一行。"}
+      else{lines.forEach(function(q){q.classList.remove("sel")});wSel=vi;vl.classList.add("sel");$("#wRecHint",o.view).textContent="目前錄音對象：第 "+(vi+1)+" 行。再點一次可取消，改錄全文。"}
+      vl.classList.add("now");say(l.kana,{onend:function(){vl.classList.remove("now")}})}
   };
   drawList(); drawDetail();
 }
