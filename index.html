@@ -98,15 +98,15 @@ function bar(){
   if(document.getElementById("uv-bar")) return;
   var st=document.createElement("style");
   st.textContent=
-  ".uv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;max-width:900px;margin:10px auto 0;padding:0;font-family:inherit}"+
+  ".uv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;max-width:1040px;margin:10px auto 0;padding:0;font-family:inherit}"+
   ".uv-bar .uv-lab{font-size:.8rem;color:#6E675C;margin-right:-2px}"+
   ".uv-seg{display:inline-flex;border:1px solid #E4DBCB;border-radius:999px;background:#FFFDF8;padding:2px}"+
-  ".uv-seg button,.uv-ref{font:inherit;font-size:.8rem;border:0;background:transparent;color:#2A2723;padding:5px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}"+
+  ".uv-seg button,.uv-ref{font:inherit;font-size:.8rem;border:0;background:transparent;color:#2A2723;padding:5px 12px;min-height:36px;border-radius:999px;cursor:pointer;white-space:nowrap}"+
   ".uv-seg button[aria-pressed=true]{background:var(--c,var(--ai,#2E4A6B));color:#fff;font-weight:700}"+
   ".uv-ref{border:1px solid #E4DBCB;background:#FFFDF8}"+
   ".uv-ref:hover,.uv-seg button:hover{outline:1px solid var(--c,var(--ai,#2E4A6B))}"+
   ".uv-seg button:focus-visible,.uv-ref:focus-visible{outline:2px solid var(--c,var(--ai,#2E4A6B));outline-offset:1px}"+
-  ".uv-tip{flex-basis:100%;text-align:right;font-size:.72rem;color:#6E675C;margin-top:-4px}"+
+  ".uv-tip{flex-basis:100%;text-align:right;font-size:.78rem;color:#6E675C;margin-top:-4px}"+
   "body>.uv-bar{padding:0 16px}"+
   "@media(max-width:520px){.uv-bar .uv-lab{display:none}.uv-seg button,.uv-ref{padding:5px 10px}.uv-tip{text-align:right}}";
   document.head.appendChild(st);
@@ -140,11 +140,11 @@ if(document.readyState==="loading") document.addEventListener("DOMContentLoaded"
   --ai-soft:#E9EEF4;
   --shu:#C2412D;        /* 朱 印章與強調 */
   --shu-soft:#F8ECE8;
-  --yamabuki:#D2921C;   /* 山吹 延伸學習 */
+  --yamabuki:#8F6108;   /* 山吹 延伸學習 */
   --yamabuki-soft:#FBF2DF;
   /* 各集識別色（與各集頁面主色一致） */
-  --c-kana:#2E4A6B; --c-1:#1F2A5C; --c-2:#6F8340;
-  --c-3:#C9502F;    --c-4:#4A3F78; --c-5:#1E8C80;
+  --c-kana:#2E4A6B; --c-1:#1F2A5C; --c-2:#5F7334;
+  --c-3:#B8462A;    --c-4:#4A3F78; --c-5:#17786D; --c-life:#9C5A2E;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -193,7 +193,7 @@ section{padding:34px 0 6px}
 .staff a:hover .lbl{fill:var(--shu)}
 .staff .lbl{font-size:24px;font-weight:700;fill:var(--sumi);text-anchor:middle}
 .staff .sub{font-size:17px;fill:var(--usuzumi);text-anchor:middle}
-.staff .done{font-size:18px;fill:#1E8C80;text-anchor:middle;font-weight:700}
+.staff .done{font-size:18px;fill:#17786D;text-anchor:middle;font-weight:700}
 .staffNote{font-size:.8rem;color:var(--usuzumi);text-align:center;margin:6px 0 0}
 
 /* ── 入口卡 ── */
@@ -312,28 +312,117 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
   border-top:1px solid var(--rule)}
 @media(max-width:520px){header{grid-template-columns:1fr;text-align:left}.seal{width:62px;height:62px;font-size:1.2rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ── 2026-12 版面更新 ── */
+.wrap{max-width:1040px}
+header.hero{position:relative;overflow:hidden;display:block;margin:0 -16px;padding:26px 20px 34px;border:0;color:#fff;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 1px,transparent 1px 16px) 0 24px/100% 65px no-repeat,linear-gradient(135deg,#1D3048,#35577E)}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;
+  background:linear-gradient(90deg,#6C8FB8 0 14.28%,#8E9BE0 0 28.57%,#93AB58 0 42.85%,#E07A55 0 57.14%,#9C8BD6 0 71.42%,#3FB3A4 0 85.71%,#D08B52 0)}
+@media(min-width:1072px){header.hero{margin:16px 0 0;border-radius:18px;padding:32px 32px 42px}}
+.hero .top{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+.hero .seal{width:72px;height:72px;font-size:1.4rem}
+.hero h1{font-size:clamp(2rem,8vw,3.1rem);letter-spacing:.1em;margin:0}
+.hero .lede{color:rgba(255,255,255,.92);font-size:1rem;margin:12px 0 0}
+.resume{display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:center;background:var(--paper);color:var(--sumi);
+  border-radius:14px;padding:16px 18px;margin-top:18px}
+.resume .rk{font-size:.84rem;color:var(--usuzumi)}
+.resume .rt{font-size:1.15rem;font-weight:700;line-height:1.45}
+.resume a.gobtn{grid-column:2;grid-row:1/span 2;background:var(--shu);color:#fff;font-weight:700;text-decoration:none;border-radius:999px;padding:12px 24px;white-space:nowrap}
+.resume a.gobtn:hover{background:#A33322}
+.week{grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid var(--rule);margin-top:10px;padding-top:12px;font-size:.84rem;color:var(--usuzumi)}
+.week i{font-style:normal;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#F0EBE0;color:var(--usuzumi);font-size:.82rem}
+.week i.on{background:#17786D;color:#fff;font-weight:700}
+.week i.now{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--shu)}
+.week span{margin-left:auto}
+@media(max-width:560px){.resume{grid-template-columns:1fr}.resume a.gobtn{grid-column:1;grid-row:auto;text-align:center;margin-top:8px}.week{gap:5px}.week i{width:28px;height:28px}.week span{margin-left:0;flex-basis:100%}}
+.jumpnav{position:sticky;top:0;z-index:20;background:var(--kinari);display:flex;gap:6px;overflow-x:auto;padding:10px 16px;margin:0 -16px;scrollbar-width:none;border-bottom:1px solid var(--rule)}
+.jumpnav::-webkit-scrollbar{display:none}
+.jumpnav a{flex:0 0 auto;text-decoration:none;font-size:.88rem;min-height:40px;display:flex;align-items:center;padding:0 14px;border-radius:999px;background:var(--paper);border:1px solid var(--rule)}
+.jumpnav a:hover{border-color:var(--ai);color:var(--ai)}
+section{scroll-margin-top:56px;padding:38px 0 6px}
+.sh h2{font-size:1.35rem;letter-spacing:.04em}
+.intro{max-width:46em}
+.staff .sub{font-size:18px}
+@media(max-width:560px){.staff .lbl{font-size:25px}.staff .sub{font-size:23px}.staffBox{padding:12px 4px 8px}.staffNote{font-size:.8rem}}
+/* 入口卡：左側色塊放一個代表字 */
+.cards{grid-template-columns:repeat(6,1fr)}
+.card{display:grid;grid-template-columns:72px minmax(0,1fr);padding:0;grid-column:span 3;border-radius:14px}
+.card.tri{grid-column:span 2}
+.card::before{display:none}
+.card .cv{background:var(--c);color:#fff;font-size:2.5rem;font-weight:700;display:flex;align-items:flex-start;justify-content:center;padding-top:14px;line-height:1.2}
+.card .bd{padding:14px 16px 14px;display:flex;flex-direction:column;min-width:0}
+.card .tag{font-size:.82rem;letter-spacing:.04em}
+.card .goal{font-size:.92rem;margin:6px 0 10px}
+.card .sig{font-size:.86rem}
+.card.base{grid-column:1/-1;display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:0}
+.card.base .bd ul{margin:0 0 10px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.card.base .bd li{font-size:.84rem;background:var(--kinari);border-radius:8px;padding:3px 10px}
+.pill{font-size:.82rem;white-space:nowrap}.card .foot{flex-wrap:wrap;gap:6px}
+.seenbar{display:flex;gap:4px;align-items:center;font-size:.82rem;color:var(--usuzumi)}
+.go{margin-left:auto}.pill[hidden]{display:none}
+.seenbar i{width:16px;height:6px;border-radius:9px;background:#E9E2D2}.seenbar i.on{background:var(--c)}
+.seenbar span{margin-left:4px}
+@media(max-width:860px){.card.tri{grid-column:span 3}.card.tri.last{grid-column:1/-1}}
+@media(max-width:640px){.card,.card.tri{grid-column:1/-1}.card,.card.base{grid-template-columns:60px minmax(0,1fr)}.card .cv{font-size:2.1rem}.card .sig{display:none}}
+@media(max-width:560px){.path .arr{display:none}.path .row{gap:0}}
+/* 六週計畫 */
+.plan{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:860px){.plan{grid-template-columns:1fr 1fr}}@media(max-width:600px){.plan{grid-template-columns:1fr;gap:10px}}
+.wk{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:14px 16px}
+.wk h3{margin:0 0 2px;font-size:1.02rem;color:var(--c)}
+.wk .aim{margin:0 0 8px;font-size:.88rem;color:var(--usuzumi)}
+.wk ul{list-style:none;margin:0;padding:0}
+.wk li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--rule);min-height:44px}
+.wk input{width:22px;height:22px;flex:0 0 auto;accent-color:#17786D;margin:0}
+.wk a{flex:1;font-size:.92rem;line-height:1.5;padding:9px 0;text-decoration:none}
+.wk a:hover{text-decoration:underline;text-underline-offset:3px}
+.wk input:checked+a{color:var(--usuzumi);text-decoration:line-through}
+.wk.full{background:#EAF4F1;border-color:#B9DAD3}
+.planbar{height:8px;border-radius:9px;background:#E9E2D2;overflow:hidden;margin:0 0 16px}.planbar i{display:block;height:100%;width:0;background:#17786D;transition:width .3s}
+.thread p{font-size:.92rem;color:var(--sumi)}
+a.dot{min-height:38px;font-size:.86rem;padding:5px 14px}
+.dots{gap:8px!important}
+/* 課堂配方上色 */
+.seg{padding:14px 12px}.seg:nth-child(1){background:#F8E9E4}.seg:nth-child(2){background:#E8EDF4}.seg:nth-child(3){background:#EDF1E1}.seg:nth-child(4){background:#ECE8F5}.seg:nth-child(5){background:#E1F0ED}
+.seg .m{font-size:.82rem;color:var(--sumi)}.seg .d{font-size:.86rem;color:var(--sumi)}
+@media(max-width:640px){.seg{display:grid;grid-template-columns:76px 34px 1fr;align-items:center;gap:8px;padding:10px 14px}}
+.ext{border-top:0;margin-top:20px}
+.site .host,.vid .va{font-size:.8rem}.site .when{font-size:.88rem}.site .desc{font-size:.92rem}
+.vid .num{font-size:.8rem}.vid .vd{font-size:.86rem}.vid .vt{font-size:.98rem}
+@media(max-width:640px){.vids{grid-template-columns:1fr}.vid{display:grid;grid-template-columns:132px 1fr;align-items:stretch}.vid .th{aspect-ratio:auto;min-height:100px}}
+.notes{display:block;background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:2px 16px}
+details.nt{background:none;border:0;border-bottom:1px solid var(--rule);border-radius:0;padding:0;font-size:.92rem}
+details.nt:last-child{border-bottom:0}
+details.nt summary{cursor:pointer;font-weight:700;padding:12px 0;min-height:44px}
+details.nt p{padding:0 0 14px;max-width:46em}
+@media(max-width:520px){.hero .seal{width:62px;height:62px;font-size:1.2rem}}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<header>
-  <div class="seal" aria-hidden="true">歌<br>習</div>
-  <div>
-    <p class="eyebrow">UTA DE NIHONGO · 日語啟蒙系列</p>
+<header class="hero">
+  <div class="top">
+    <div class="seal" aria-hidden="true">歌<br>習</div>
     <h1>唱歌學日文</h1>
-    <p class="lede jp">耳先於目，身先於腦——用歌把日語的「拍」唱進身體。</p>
-    <div class="stats">
-      <span><b>7</b>份互動學習單</span>
-      <span><b>6</b>個延伸資源</span>
-      <span id="progressStat"><b>0</b>／7 已開始練習</span>
-    </div>
+  </div>
+  <p class="lede">先用耳朵聽、用身體打拍，再認字。七份互動學習單，從五十音唱到日常會話。</p>
+  <div class="resume">
+    <div class="rk" id="rk">第一次來</div>
+    <div class="rt" id="rt">從五十音音圖開始</div>
+    <a class="gobtn" id="rgo" href="kana-gojuon.html">開始練習</a>
+    <div class="week" id="week"></div>
   </div>
 </header>
 
+<nav class="jumpnav" aria-label="頁內導覽">
+  <a href="#s-map">課程地圖</a><a href="#s-cards">學習單</a><a href="#s-plan">六週計畫</a><a href="#s-th">四條主線</a><a href="#s-rc">課堂配方</a><a href="#s-ext">延伸學習</a><a href="#s-use">使用說明</a>
+</nav>
+
 <!-- ① 課程地圖 -->
-<section aria-labelledby="h-map">
-  <div class="sh"><span class="no">壱</span><h2 id="h-map">課程地圖</h2><small>ROUTE</small></div>
+<section id="s-map" aria-labelledby="h-map">
+  <div class="sh"><span class="no">壱</span><h2 id="h-map">課程地圖</h2></div>
   <p class="intro">像一行旋律往上爬：<b>基礎篇</b>鋪好字形與音，第 1 集建立「一個假名＝一拍」，第 2 集把拍接上身體，第 3、4 集馴服日期與星期，第 5 集收在可組合的數字系統，最後走向延伸學習。點音符直接進入。</p>
   <div class="staffBox">
     <svg class="staff" id="staff" viewBox="0 0 720 226" role="group" aria-label="課程地圖五線譜">
@@ -345,98 +434,101 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
 </section>
 
 <!-- ② 入口 -->
-<section aria-labelledby="h-cards">
-  <div class="sh"><span class="no">弐</span><h2 id="h-cards">學習單入口</h2><small>WORKSHEETS</small></div>
-  <p class="intro">基礎篇隨時可回；五集照順序最省力。卡片右下的天數來自各頁小測驗的打卡紀錄（存在這台裝置）。</p>
+<section id="s-cards" aria-labelledby="h-cards">
+  <div class="sh"><span class="no">弐</span><h2 id="h-cards">學習單入口</h2></div>
+  <p class="intro">基礎篇隨時可回，五集照順序最省力。色條是看過的分頁，天數是小測驗的打卡紀錄，都存在這台裝置。</p>
   <div class="cards">
-
     <a class="card base" href="kana-gojuon.html" style="--c:var(--c-kana)">
-      <div class="left">
-        <div class="tag">基礎篇 · 隨時可回</div>
+      <div class="cv jp" aria-hidden="true">あ</div>
+      <div class="bd">
+        <div class="tag">基礎篇，隨時可回</div>
         <div class="ti">五十音・寫聽讀</div>
-        <div class="en">Gojūon · Chart / Trace / Quiz / Words / Kanji</div>
-        <p class="goal">清音、濁音、拗音全音圖點讀，手寫描紅，三種模式的聽寫測驗，加上易混字辨析與入門漢字 48 字。五集歌曲裡唸不出、認不穩的字，都回這裡描一次、聽一次。</p>
-      </div>
-      <div class="right">
-        <ul>
-          <li>音圖：點格子發音、放大卡片</li>
-          <li>描寫：手指描紅，可淡出範本</li>
-          <li>聽寫：三種模式，答錯自動收進錯題本</li>
-          <li>易混字：あ／お、シ／ツ、ソ／ン…</li>
-        </ul>
-        <div class="foot"><span class="pill" data-ls="kana_days">尚未開始</span><span class="go">進入 ▸</span></div>
+        <p class="goal">聽音、描紅、聽寫一次練齊。歌裡唸不出、認不穩的字，都回這裡描一次、聽一次。</p>
+        <ul><li>音圖點讀</li><li>手寫描紅</li><li>三種聽寫</li><li>錯題本</li><li>易混字辨析</li><li>入門漢字 48 字</li></ul>
+        <div class="foot"><div class="seenbar" data-seen="kana" data-n="7"></div><span class="pill" data-ls="kana_days" hidden></span><span class="go">進入 ▸</span></div>
       </div>
     </a>
-
-    <a class="card" href="ep1-kirakira.html" style="--c:var(--c-1)">
-      <div class="tag">EP 1 · 拍</div>
-      <div class="ti">きらきら星</div>
-      <div class="en">Twinkle Twinkle Little Star</div>
-      <p class="goal">聽出「一個假名＝一拍」，認識長音、撥音、疊語三個節奏陷阱，並學 の・よ・〜ては・〜てる 四個句型。</p>
-      <div class="sig">招牌互動：<b>拍星點讀</b>，點詞後星星逐拍亮起</div>
-      <div class="foot"><span class="pill" data-ls="kk_days">尚未開始</span><span class="go">進入 ▸</span></div>
+    <a class="card tri" href="ep1-kirakira.html" style="--c:var(--c-1)">
+      <div class="cv jp" aria-hidden="true">星</div>
+      <div class="bd">
+        <div class="tag">EP1　拍</div>
+        <div class="ti">きらきら星</div>
+        <p class="goal">聽出「一個假名＝一拍」，分清長音、撥音、疊語三個節奏陷阱。</p>
+        <div class="sig">招牌互動：<b>拍星點讀</b></div>
+        <div class="foot"><div class="seenbar" data-seen="ep1" data-n="6"></div><span class="pill" data-ls="kk_days" hidden></span><span class="go">進入 ▸</span></div>
+      </div>
     </a>
-
-    <a class="card" href="ep2-atama-kata-hiza-pon.html" style="--c:var(--c-2)">
-      <div class="tag">EP 2 · 身體</div>
-      <div class="ti">頭・肩・膝ぽん</div>
-      <div class="en">Head, Shoulders, Knees</div>
-      <p class="goal">八個身體部位加擬聲語 ぽん。手先動、嘴才動，用動作把單字掛進記憶。</p>
-      <div class="sig">招牌互動：<b>身體地圖</b>，點人形熱區即發音</div>
-      <div class="foot"><span class="pill" data-ls="ep2_days">尚未開始</span><span class="go">進入 ▸</span></div>
+    <a class="card tri" href="ep2-atama-kata-hiza-pon.html" style="--c:var(--c-2)">
+      <div class="cv jp" aria-hidden="true">膝</div>
+      <div class="bd">
+        <div class="tag">EP2　身體</div>
+        <div class="ti">頭・肩・膝ぽん</div>
+        <p class="goal">八個身體部位加擬聲語 ぽん。手先動、嘴才動，單字跟著動作記住。</p>
+        <div class="sig">招牌互動：<b>身體地圖</b></div>
+        <div class="foot"><div class="seenbar" data-seen="ep2" data-n="6"></div><span class="pill" data-ls="ep2_days" hidden></span><span class="go">進入 ▸</span></div>
+      </div>
     </a>
-
-    <a class="card" href="ep3-days-of-month.html" style="--c:var(--c-3)">
-      <div class="tag">EP 3 · 日期</div>
-      <div class="ti">一日二日三日の歌</div>
-      <div class="en">Days of the Month</div>
-      <p class="goal">1～10 日的特殊唸法，加上 14・20・24 三個例外與 17・19 的讀音陷阱，一眼分清哪些照規則、哪些要背。</p>
-      <div class="sig">招牌互動：<b>日曆點讀</b>，31 格三色標記</div>
-      <div class="foot"><span class="pill" data-ls="ep3_days">尚未開始</span><span class="go">進入 ▸</span></div>
+    <a class="card tri last" href="ep3-days-of-month.html" style="--c:var(--c-3)">
+      <div class="cv jp" aria-hidden="true">日</div>
+      <div class="bd">
+        <div class="tag">EP3　日期</div>
+        <div class="ti">一日二日三日の歌</div>
+        <p class="goal">1～10 日的特殊唸法，加上 14・20・24 三個例外與 17・19 的讀音陷阱。</p>
+        <div class="sig">招牌互動：<b>日曆點讀</b></div>
+        <div class="foot"><div class="seenbar" data-seen="ep3" data-n="6"></div><span class="pill" data-ls="ep3_days" hidden></span><span class="go">進入 ▸</span></div>
+      </div>
     </a>
-
-    <a class="card" href="ep4-days-of-week.html" style="--c:var(--c-4)">
-      <div class="tag">EP 4 · 星期</div>
-      <div class="ti">曜日の歌</div>
-      <div class="en">Days of the Week</div>
-      <p class="goal">用已經認得的漢字「日月火水木金土」接上日文音讀，並分清星期的 げつ 和月份的 がつ。</p>
-      <div class="sig">招牌互動：<b>七曜輪</b>，五行七色轉盤點讀</div>
-      <div class="foot"><span class="pill" data-ls="ep4_days">尚未開始</span><span class="go">進入 ▸</span></div>
+    <a class="card " href="ep4-days-of-week.html" style="--c:var(--c-4)">
+      <div class="cv jp" aria-hidden="true">曜</div>
+      <div class="bd">
+        <div class="tag">EP4　星期</div>
+        <div class="ti">曜日の歌</div>
+        <p class="goal">用認得的漢字「日月火水木金土」接上日文音讀，分清星期的 げつ 和月份的 がつ。</p>
+        <div class="sig">招牌互動：<b>七曜輪</b></div>
+        <div class="foot"><div class="seenbar" data-seen="ep4" data-n="6"></div><span class="pill" data-ls="ep4_days" hidden></span><span class="go">進入 ▸</span></div>
+      </div>
     </a>
-
-    <a class="card" href="ep5-numbers-1-100.html" style="--c:var(--c-5)">
-      <div class="tag">EP 5 · 數字</div>
-      <div class="ti">数字の歌 1〜100</div>
-      <div class="en">Numbers 1 to 100</div>
-      <p class="goal">背熟 1～10，其餘用「十位＋個位」拼出來；4・7・9 兩種唸法各有分工。</p>
-      <div class="sig">招牌互動：<b>數字組合器</b>，選十位個位即拼即唸</div>
-      <div class="foot"><span class="pill" data-ls="ep5_days">尚未開始</span><span class="go">進入 ▸</span></div>
+    <a class="card " href="ep5-numbers-1-100.html" style="--c:var(--c-5)">
+      <div class="cv jp" aria-hidden="true">百</div>
+      <div class="bd">
+        <div class="tag">EP5　數字</div>
+        <div class="ti">数字の歌 1〜100</div>
+        <p class="goal">背熟 1～10，其餘用「十位＋個位」拼出來；4・7・9 兩種唸法各有分工。</p>
+        <div class="sig">招牌互動：<b>數字組合器</b></div>
+        <div class="foot"><div class="seenbar" data-seen="ep5" data-n="6"></div><span class="pill" data-ls="ep5_days" hidden></span><span class="go">進入 ▸</span></div>
+      </div>
     </a>
-
     <a class="card base" href="life-japanese.html" style="--c:#9C5A2E">
-      <div class="left">
-        <div class="tag">進階篇 · 每日 15 分鐘</div>
+      <div class="cv jp" aria-hidden="true">話</div>
+      <div class="bd">
+        <div class="tag">進階篇，每天 15 分鐘</div>
         <div class="ti">日語生活學習單</div>
-        <div class="en">Everyday Japanese · Phrases / Dialogues / Songs / Poems</div>
-        <p class="goal">唱完五首歌，把日語用進生活：每天自動換一組「五十音一行＋生活 5 句＋旅行 5 句＋單字 5 個」，再加 12 篇情境對話與角色扮演、換句話說、換個字說，以及童謠與俳句、短歌、近代詩。</p>
-      </div>
-      <div class="right">
-        <ul>
-          <li>生活 100 句、旅行 100 句：分類、搜尋、遮中文、錄音跟讀</li>
-          <li>12 篇對話：整篇朗讀，或選一個角色和電腦對話</li>
-          <li>換句話說 16 題、換個字說 8 個句型、單字 60 個</li>
-          <li>童謠 50 選、詩選 50 則：逐句朗讀與重點單字</li>
-        </ul>
-        <div class="foot"><span class="pill" data-ls="lj_days">尚未開始</span><span class="go">進入 ▸</span></div>
+        <p class="goal">唱完五首歌，把日語用進生活。每天自動換一組五十音、句子和單字，還能和電腦角色對話。</p>
+        <ul><li>生活 100 句</li><li>旅行 100 句</li><li>12 篇對話</li><li>換句話說</li><li>換個字說</li><li>單字 60 個</li><li>童謠與詩選</li><li>跟讀錄音</li></ul>
+        <div class="foot"><div class="seenbar" data-seen="life" data-n="9"></div><span class="pill" data-ls="lj_days" hidden></span><span class="go">進入 ▸</span></div>
       </div>
     </a>
-
   </div>
 </section>
 
-<!-- ③ 主線 -->
-<section aria-labelledby="h-th">
-  <div class="sh"><span class="no">参</span><h2 id="h-th">貫穿全系列的四條主線</h2><small>THREADS</small></div>
+<!-- ③ 六週計畫 -->
+<section id="s-plan" aria-labelledby="h-plan">
+  <div class="sh"><span class="no">参</span><h2 id="h-plan">六週學習計畫</h2></div>
+  <p class="intro">每週三件事，每次 15 分鐘。點文字直接打開那一頁，做完打勾。<b id="planN"></b></p>
+  <div class="planbar"><i id="planBar"></i></div>
+  <div class="plan" id="plan">
+    <div class="wk" style="--c:var(--c-kana)"><h3>第 1 週</h3><p class="aim">把清音聽熟、寫順</p><ul><li><input type="checkbox" data-p="0" aria-label="完成：音圖：清音 46 個點過一遍"><a href="kana-gojuon.html#t-chart">音圖：清音 46 個點過一遍</a></li><li><input type="checkbox" data-p="1" aria-label="完成：描寫：每天描兩行"><a href="kana-gojuon.html#t-trace">描寫：每天描兩行</a></li><li><input type="checkbox" data-p="2" aria-label="完成：聽寫：把錯題本清空"><a href="kana-gojuon.html#t-quiz">聽寫：把錯題本清空</a></li></ul></div>
+    <div class="wk" style="--c:var(--c-1)"><h3>第 2 週</h3><p class="aim">抓到「一個假名一拍」</p><ul><li><input type="checkbox" data-p="3" aria-label="完成：EP1 影片整首聽兩次"><a href="ep1-kirakira.html#t1">EP1 影片整首聽兩次</a></li><li><input type="checkbox" data-p="4" aria-label="完成：假名與拍：避開三個陷阱"><a href="ep1-kirakira.html#t2">假名與拍：避開三個陷阱</a></li><li><input type="checkbox" data-p="5" aria-label="完成：錄一句自己唸的，回放對照"><a href="ep1-kirakira.html#t5">錄一句自己唸的，回放對照</a></li></ul></div>
+    <div class="wk" style="--c:var(--c-2)"><h3>第 3 週</h3><p class="aim">邊動邊說身體部位</p><ul><li><input type="checkbox" data-p="6" aria-label="完成：身體地圖：八個部位點熟"><a href="ep2-atama-kata-hiza-pon.html#t2">身體地圖：八個部位點熟</a></li><li><input type="checkbox" data-p="7" aria-label="完成：節拍跟唱：從慢速到原速"><a href="ep2-atama-kata-hiza-pon.html#t3">節拍跟唱：從慢速到原速</a></li><li><input type="checkbox" data-p="8" aria-label="完成：小測驗打卡"><a href="ep2-atama-kata-hiza-pon.html#t6">小測驗打卡</a></li></ul></div>
+    <div class="wk" style="--c:var(--c-3)"><h3>第 4 週</h3><p class="aim">說得出今天幾月幾號</p><ul><li><input type="checkbox" data-p="9" aria-label="完成：日曆點讀：1～10 日"><a href="ep3-days-of-month.html#t2">日曆點讀：1～10 日</a></li><li><input type="checkbox" data-p="10" aria-label="完成：規則與陷阱：14・20・24"><a href="ep3-days-of-month.html#t3">規則與陷阱：14・20・24</a></li><li><input type="checkbox" data-p="11" aria-label="完成：小測驗打卡"><a href="ep3-days-of-month.html#t6">小測驗打卡</a></li></ul></div>
+    <div class="wk" style="--c:var(--c-4)"><h3>第 5 週</h3><p class="aim">星期與數字</p><ul><li><input type="checkbox" data-p="12" aria-label="完成：七曜輪：聽一次語音導覽"><a href="ep4-days-of-week.html#t2">七曜輪：聽一次語音導覽</a></li><li><input type="checkbox" data-p="13" aria-label="完成：數字組合器：拼出自己的年齡"><a href="ep5-numbers-1-100.html#t2">數字組合器：拼出自己的年齡</a></li><li><input type="checkbox" data-p="14" aria-label="完成：兩集小測驗都打卡"><a href="ep5-numbers-1-100.html#t6">兩集小測驗都打卡</a></li></ul></div>
+    <div class="wk" style="--c:var(--c-life)"><h3>第 6 週</h3><p class="aim">把日語用進生活</p><ul><li><input type="checkbox" data-p="15" aria-label="完成：今日學習：完成一天的份量"><a href="life-japanese.html#today">今日學習：完成一天的份量</a></li><li><input type="checkbox" data-p="16" aria-label="完成：角色扮演一篇對話"><a href="life-japanese.html#dlg">角色扮演一篇對話</a></li><li><input type="checkbox" data-p="17" aria-label="完成：錄下五句生活用語"><a href="life-japanese.html#life">錄下五句生活用語</a></li></ul></div>
+  </div>
+</section>
+
+<!-- ④ 主線 -->
+<section id="s-th" aria-labelledby="h-th">
+  <div class="sh"><span class="no">肆</span><h2 id="h-th">貫穿全系列的四條主線</h2></div>
   <p class="intro">各集看似獨立，其實反覆練同幾件事。教學時點出這四條線，學生會發現前面學的東西一直在被用到。<b>點下面的色塊，可以直接跳到該集對應的分頁。</b></p>
   <div class="threads">
     <div class="thread">
@@ -463,9 +555,9 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
 </section>
 
 <!-- ④ 課堂配方 -->
-<section aria-labelledby="h-rc">
-  <div class="sh"><span class="no">肆</span><h2 id="h-rc">15 分鐘課堂配方</h2><small>LESSON FLOW</small></div>
-  <p class="intro">每集通用。色塊寬度就是時間比例。</p>
+<section id="s-rc" aria-labelledby="h-rc">
+  <div class="sh"><span class="no">伍</span><h2 id="h-rc">15 分鐘課堂配方</h2></div>
+  <p class="intro">每集通用，照這五步走一輪剛好 15 分鐘。</p>
   <div class="timeline">
     <div class="seg" style="flex:3"><div class="m">0–3 分</div><div class="t">唱</div><div class="d">跟影片整首唱，不看字</div></div>
     <div class="seg" style="flex:4"><div class="m">3–7 分</div><div class="t">點</div><div class="d">打開招牌互動逐一點讀</div></div>
@@ -476,8 +568,8 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
 </section>
 
 <!-- ⑤ 延伸學習 -->
-<section class="ext" aria-labelledby="h-ext">
-  <div class="sh"><span class="no">伍</span><h2 id="h-ext">延伸學習</h2><small>BEYOND THE SONGS</small></div>
+<section id="s-ext" class="ext" aria-labelledby="h-ext">
+  <div class="sh"><span class="no">陸</span><h2 id="h-ext">延伸學習</h2></div>
   <p class="intro">唱完五首歌之後，往這裡走。三個網站都是<b>繁體中文介面</b>，適合學生回家自學；影片可在本頁直接播放。</p>
 
   <div class="sites">
@@ -520,17 +612,17 @@ footer{text-align:center;font-size:.76rem;color:var(--usuzumi);padding:28px 0 6p
 </section>
 
 <!-- ⑥ 使用說明 -->
-<section aria-labelledby="h-use">
-  <div class="sh"><span class="no">陸</span><h2 id="h-use">使用說明</h2><small>NOTES</small></div>
+<section id="s-use" aria-labelledby="h-use">
+  <div class="sh"><span class="no">柒</span><h2 id="h-use">使用說明</h2></div>
   <div class="notes">
-    <div class="nt"><h3>發音</h3><p>預設使用<b>瀏覽器語音</b>。可在每頁上方改選「VOICEVOX」錄音（VOICEVOX:四国めたん）或「Kokoro AI」錄音，每台裝置聽到的都一樣；沒有錄到的句子（例如自己輸入的句子、七曜輪的中文講解）會自動用瀏覽器語音。iPhone 若瀏覽器語音沒有聲音，請到「設定 → 輔助使用 → 朗讀內容 → 聲音」下載日語語音。</p></div>
-    <div class="nt"><h3>錄音</h3><p>第一次使用會詢問麥克風權限，按「允許」。錄音只留在當下的分頁，需要保存請按下載。</p></div>
-    <div class="nt"><h3>紀錄</h3><p>筆記與打卡天數存在這台裝置的瀏覽器，換手機或電腦不會同步，清除瀏覽資料也會消失。</p></div>
-    <div class="nt"><h3>影片</h3><p>若某些 App 內無法內嵌播放，頁面會自動改成「在 YouTube 開啟」的按鈕。</p></div>
+    <details class="nt"><summary>沒有聲音，或想換一種聲音</summary><p>預設使用<b>瀏覽器語音</b>。可在每頁上方改選「VOICEVOX」錄音（VOICEVOX:四国めたん）或「Kokoro AI」錄音，每台裝置聽到的都一樣；沒有錄到的句子（例如自己輸入的句子、七曜輪的中文講解）會自動用瀏覽器語音。iPhone 若瀏覽器語音沒有聲音，請到「設定 → 輔助使用 → 朗讀內容 → 聲音」下載日語語音。</p></details>
+    <details class="nt"><summary>怎麼錄音、錄音存在哪裡</summary><p>第一次使用會詢問麥克風權限，按「允許」。錄音只留在當下的分頁，需要保存請按下載。</p></details>
+    <details class="nt"><summary>打卡和勾選紀錄存在哪裡</summary><p>筆記、勾選與打卡天數存在這台裝置的瀏覽器，換手機或電腦不會同步，清除瀏覽資料也會消失。</p></details>
+    <details class="nt"><summary>影片播不出來怎麼辦</summary><p>若某些 App 內無法內嵌播放，頁面會自動改成「在 YouTube 開啟」的按鈕。</p></details>
   </div>
 </section>
 
-<footer class="jp">唱歌學日文 系列總覽 · 基礎篇＋五集＋延伸學習 · build 2026-12-13b</footer>
+<footer class="jp">唱歌學日文 系列總覽 · 基礎篇＋五集＋延伸學習 · build 2026-12-22</footer>
 </div>
 
 <!-- 影片視窗 -->
@@ -558,12 +650,12 @@ function days(key){
 var STOPS=[
   {href:"kana-gojuon.html",            lbl:"五十音", sub:"基礎",   c:"#2E4A6B", ls:"kana_days"},
   {href:"ep1-kirakira.html",           lbl:"拍",     sub:"EP1",    c:"#1F2A5C", ls:"kk_days"},
-  {href:"ep2-atama-kata-hiza-pon.html",lbl:"身體",   sub:"EP2",    c:"#6F8340", ls:"ep2_days"},
-  {href:"ep3-days-of-month.html",      lbl:"日期",   sub:"EP3",    c:"#C9502F", ls:"ep3_days"},
+  {href:"ep2-atama-kata-hiza-pon.html",lbl:"身體",   sub:"EP2",    c:"#5F7334", ls:"ep2_days"},
+  {href:"ep3-days-of-month.html",      lbl:"日期",   sub:"EP3",    c:"#B8462A", ls:"ep3_days"},
   {href:"ep4-days-of-week.html",       lbl:"星期",   sub:"EP4",    c:"#4A3F78", ls:"ep4_days"},
-  {href:"ep5-numbers-1-100.html",      lbl:"數字",   sub:"EP5",    c:"#1E8C80", ls:"ep5_days"},
+  {href:"ep5-numbers-1-100.html",      lbl:"數字",   sub:"EP5",    c:"#17786D", ls:"ep5_days"},
   {href:"life-japanese.html",         lbl:"生活",   sub:"進階",   c:"#9C5A2E", ls:"lj_days"},
-  {href:"#h-ext",                      lbl:"延伸",   sub:"BEYOND", c:"#D2921C", ls:null}
+  {href:"#h-ext",                      lbl:"延伸",   sub:"影片", c:"#8F6108", ls:null}
 ];
 var NS="http://www.w3.org/2000/svg";
 function el(tag,attrs,parent){
@@ -603,12 +695,45 @@ STOPS.forEach(function(s,i){
   var t2=el("text",{x:x,y:194,"class":"sub"},a); t2.textContent=s.sub;
   if(n){ var t3=el("text",{x:x,y:218,"class":"done"},a); t3.textContent="✓ "+n+" 天"; }
 });
-document.getElementById("progressStat").innerHTML="<b>"+started+"</b>／7 已開始練習";
+
+/* ── 接續上次、本週打卡、分頁進度、六週計畫 ── */
+function get(k){try{return localStorage.getItem(k)||""}catch(e){return ""}}
+var U={kana:["kana-gojuon.html","五十音"],ep1:["ep1-kirakira.html","EP1 きらきら星"],ep2:["ep2-atama-kata-hiza-pon.html","EP2 頭・肩・膝ぽん"],ep3:["ep3-days-of-month.html","EP3 一日二日三日の歌"],ep4:["ep4-days-of-week.html","EP4 曜日の歌"],ep5:["ep5-numbers-1-100.html","EP5 数字の歌"],life:["life-japanese.html","日語生活學習單"]};
+function $id(i){return document.getElementById(i)}
+function iso(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function refresh(){
+  var last=null; try{last=JSON.parse(get("uta_last"))}catch(e){}
+  if(last&&U[last.k]&&/^[\w-]*$/.test(last.h||"")){
+    $id("rk").textContent="上次學到"; $id("rt").textContent=U[last.k][1]+"："+last.t;
+    $id("rgo").textContent="接續練習"; $id("rgo").href=U[last.k][0]+"#"+last.h;
+  }
+  var all={}; STOPS.forEach(function(s){if(s.ls)get(s.ls).split(",").forEach(function(d){if(d)all[d]=1})});
+  var now=new Date(), mon=new Date(now.getFullYear(),now.getMonth(),now.getDate()-(now.getDay()+6)%7), out="", c=0;
+  ["一","二","三","四","五","六","日"].forEach(function(w,i){var d=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+i), on=all[iso(d)]; if(on)c++;
+    out+='<i class="'+(on?"on":"")+(iso(d)===iso(now)?" now":"")+'">'+w+'</i>'});
+  $id("week").innerHTML=out+'<span>'+(c?"本週打卡 "+c+" 天":"做完任一份小測驗就算打卡")+'</span>';
+  document.querySelectorAll("[data-seen]").forEach(function(b){
+    var n=+b.dataset.n, k=get("uta_seen_"+b.dataset.seen).split(",").filter(Boolean).length, s=""; if(k>n)k=n;
+    for(var i=0;i<n;i++)s+='<i class="'+(i<k?"on":"")+'"></i>';
+    b.innerHTML=s+'<span>'+k+"／"+n+' 頁</span>';
+  });
+  var done=get("uta_plan").split(",").filter(Boolean), cs=document.querySelectorAll("#plan input");
+  cs.forEach(function(x){x.checked=done.indexOf(x.dataset.p)>=0});
+  planUI();
+}
+function planUI(){
+  var cs=[].slice.call(document.querySelectorAll("#plan input")), on=cs.filter(function(x){return x.checked});
+  $id("planN").textContent="已完成 "+on.length+"／"+cs.length+"。"; $id("planBar").style.width=on.length/cs.length*100+"%";
+  document.querySelectorAll(".wk").forEach(function(w){w.classList.toggle("full",!w.querySelector("input:not(:checked)"))});
+  return on;
+}
+$id("plan").addEventListener("change",function(){var on=planUI();try{localStorage.setItem("uta_plan",on.map(function(x){return x.dataset.p}).join(","))}catch(e){}});
+refresh(); window.addEventListener("pageshow",function(e){if(e.persisted)refresh()});
 
 /* ── 入口卡天數 ── */
 document.querySelectorAll(".pill[data-ls]").forEach(function(p){
   var n=days(p.dataset.ls);
-  if(n){ p.textContent="已練習 "+n+" 天 ✓"; p.classList.add("done"); }
+  if(n){ p.textContent="已練習 "+n+" 天 ✓"; p.classList.add("done"); p.hidden=false; }
 });
 
 /* ── 延伸影片 ── */

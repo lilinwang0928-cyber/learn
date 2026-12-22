@@ -98,15 +98,15 @@ function bar(){
   if(document.getElementById("uv-bar")) return;
   var st=document.createElement("style");
   st.textContent=
-  ".uv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;max-width:900px;margin:10px auto 0;padding:0;font-family:inherit}"+
+  ".uv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;max-width:1040px;margin:10px auto 0;padding:0;font-family:inherit}"+
   ".uv-bar .uv-lab{font-size:.8rem;color:#6E675C;margin-right:-2px}"+
   ".uv-seg{display:inline-flex;border:1px solid #E4DBCB;border-radius:999px;background:#FFFDF8;padding:2px}"+
-  ".uv-seg button,.uv-ref{font:inherit;font-size:.8rem;border:0;background:transparent;color:#2A2723;padding:5px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}"+
+  ".uv-seg button,.uv-ref{font:inherit;font-size:.8rem;border:0;background:transparent;color:#2A2723;padding:5px 12px;min-height:36px;border-radius:999px;cursor:pointer;white-space:nowrap}"+
   ".uv-seg button[aria-pressed=true]{background:var(--c,var(--ai,#2E4A6B));color:#fff;font-weight:700}"+
   ".uv-ref{border:1px solid #E4DBCB;background:#FFFDF8}"+
   ".uv-ref:hover,.uv-seg button:hover{outline:1px solid var(--c,var(--ai,#2E4A6B))}"+
   ".uv-seg button:focus-visible,.uv-ref:focus-visible{outline:2px solid var(--c,var(--ai,#2E4A6B));outline-offset:1px}"+
-  ".uv-tip{flex-basis:100%;text-align:right;font-size:.72rem;color:#6E675C;margin-top:-4px}"+
+  ".uv-tip{flex-basis:100%;text-align:right;font-size:.78rem;color:#6E675C;margin-top:-4px}"+
   "body>.uv-bar{padding:0 16px}"+
   "@media(max-width:520px){.uv-bar .uv-lab{display:none}.uv-seg button,.uv-ref{padding:5px 10px}.uv-tip{text-align:right}}";
   document.head.appendChild(st);
@@ -434,6 +434,31 @@ nav button small{display:block;font-size:.62rem;opacity:.75;font-weight:400;lett
 .reclog .rl{flex:1 1 180px;font-size:.86rem}
 .reclog .rl small{display:block;color:var(--muted);font-size:.74rem}
 .reclog audio{height:34px;max-width:100%}
+
+/* ── 2026-12 版面更新 ── */
+.crumb{padding:6px 0;margin-bottom:6px;font-size:.84rem}
+header h1{font-size:clamp(1.6rem,6.4vw,2.5rem)}
+header .sub{opacity:.95}.eyebrow{font-size:.78rem;letter-spacing:.16em;opacity:.95}
+nav button{min-height:40px}nav button small{font-size:.75rem;opacity:.9}
+@media(min-width:900px){.wrap{max-width:1040px}.plist{grid-template-columns:1fr 1fr;align-items:start}}
+.stats{display:grid;grid-template-columns:repeat(8,1fr) auto;gap:6px}
+@media(max-width:900px){.stats{grid-template-columns:repeat(4,1fr)}.stats .myrec{grid-column:1/-1}}
+button.stat{font:inherit;border-radius:10px;padding:6px 4px 7px;cursor:pointer;text-align:center;line-height:1.35;font-size:.78rem;color:var(--muted)}
+button.stat:hover{border-color:var(--c)}
+button.stat b{display:block;font-size:.88rem;white-space:nowrap}
+button.stat i{display:block;height:4px;border-radius:9px;background:var(--pale);margin:4px 6px 0;overflow:hidden}
+button.stat i::before{content:"";display:block;height:100%;width:var(--p);background:var(--c)}
+.myrec{min-height:40px}
+.krow{display:grid;grid-template-columns:repeat(5,1fr);max-width:480px}
+.kcell{width:auto}.kcell i{font-size:.78rem}
+.pcard{padding:14px 16px 12px}.phead,.prom{font-size:.8rem}
+.tprog{margin:12px 0 0;font-size:.9rem;font-weight:700;color:var(--c-d)}
+.tprog i{display:block;height:8px;border-radius:9px;background:var(--pale);margin-top:5px;overflow:hidden}
+.tprog i::before{content:"";display:block;height:100%;width:var(--p);background:var(--c);transition:width .3s}
+.check li{cursor:pointer}.check li:hover{border-color:var(--c)}
+.check li em{margin-left:auto;font-style:normal;color:var(--muted);font-size:.8rem;white-space:nowrap}
+#t-today .card{scroll-margin-top:150px}
+@media(min-width:700px){.check{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -476,6 +501,7 @@ nav button small{display:block;font-size:.62rem;opacity:.75;font-weight:400;lett
     <div class="todayHead"><h2>今日學習</h2><span class="todayDate" id="todayDate"></span></div>
     <p class="note">每天自動換一組：五十音一行＋生活 5 句＋旅行 5 句＋單字 5 個，約 15 分鐘。標記已學後，下方清單會自動打勾。</p>
     <ul class="check" id="todayCheck"></ul>
+    <div class="tprog" id="todayProg"></div>
   </div>
   <div class="card">
     <h3 style="margin-top:0">今日五十音：<span id="todayRowName"></span></h3>
@@ -590,7 +616,7 @@ nav button small{display:block;font-size:.62rem;opacity:.75;font-weight:400;lett
   <a class="prev" href="ep5-numbers-1-100.html"><small>← 上一站</small><b>EP5 数字の歌</b></a>
   <a class="next" href="index.html#h-ext"><small>下一站 →</small><b>延伸學習</b></a>
 </div>
-<footer class="jp">唱歌學日文 進階篇 日語生活學習單 · build 2026-12-13b</footer>
+<footer class="jp">唱歌學日文 進階篇 日語生活學習單 · build 2026-12-22</footer>
 </div>
 <div class="tip" id="tip" role="status" aria-live="polite"></div>
 
@@ -709,6 +735,8 @@ function renderRecs(){
 }
 document.addEventListener("click",function(e){
   var o=e.target.closest("#recLog [data-o]"); if(o){playTxt(RECS[+o.dataset.o].text);return}
+  var g2=e.target.closest("[data-go2]"); if(g2){document.querySelector('#nav [data-target="'+g2.dataset.go2+'"]').click();return}
+  var jl=e.target.closest("#todayCheck [data-j]"); if(jl){$("#"+jl.dataset.j).closest(".card").scrollIntoView({behavior:"smooth",block:"start"});return}
   if(e.target.closest("#myRecBtn")){var pn=$("#recPanel");pn.hidden=!pn.hidden;renderRecs();if(!pn.hidden)pn.scrollIntoView({behavior:"smooth",block:"start"})}
 });
 
@@ -736,8 +764,9 @@ function renderStats(){
   var sd=D.songs.filter(function(x){return done["s:"+x.id]}).length;
   var pd=D.poems.filter(function(x){return done["p:"+x.id]}).length;
   var pa=D.para.filter(function(x,i){return done["q"+i]}).length;
+  var TG=["today","life","travel","words","dlg","para","songs","poems"];
   $("#stats").innerHTML=[["五十音",kd+"／"+kanaRows+" 行"],["生活",cnt("l",100)+"／100"],["旅行",cnt("t",100)+"／100"],["單字",cnt("w",60)+"／60"],["對話",dd+"／12 篇"],["換句話說",pa+"／"+D.para.length],["童謠",sd+"／50"],["詩選",pd+"／50"]]
-    .map(function(x){return '<span class="stat">'+x[0]+' <b>'+x[1]+'</b></span>'}).join("")+'<button class="myrec" id="myRecBtn" type="button">🎙 我的錄音 '+RECS.length+'</button>';
+    .map(function(x,i){var q=x[1].split("／");return '<button type="button" class="stat" data-go2="t-'+TG[i]+'" style="--p:'+Math.round(parseInt(q[0],10)/parseInt(q[1],10)*100)+'%">'+x[0]+' <b>'+x[1]+'</b><i></i></button>'}).join("")+'<button class="myrec" id="myRecBtn" type="button">🎙 我的錄音 '+RECS.length+'</button>';
 }
 
 /* ── 句子卡 ── */
@@ -796,8 +825,8 @@ function renderToday(){
     ["旅行用語 5 句（已學 "+ti.filter(function(i){return isDone("t"+i)}).length+"／5）",ti.every(function(i){return isDone("t"+i)})],
     ["單字 5 個（已學 "+wi.filter(function(i){return isDone("w"+i)}).length+"／5）",wi.every(function(i){return isDone("w"+i)})]];
   var n=items.filter(function(x){return x[1]}).length;
-  $("#todayCheck").innerHTML=items.map(function(x){return '<li class="'+(x[1]?"ok":"")+'"><span class="box">'+(x[1]?"✓":"")+'</span>'+esc(x[0])+'</li>'}).join("")+
-    '<li class="'+(n===4?"ok":"")+'" style="border-style:dashed"><span class="box">'+(n===4?"★":"")+'</span>'+(n===4?"今天的份量完成了！":"完成 "+n+"／4 項")+'</li>';
+  $("#todayCheck").innerHTML=items.map(function(x,i){return '<li data-j="'+["todayKana","todayLife","todayTravel","todayWords"][i]+'" class="'+(x[1]?"ok":"")+'"><span class="box">'+(x[1]?"✓":"")+'</span>'+esc(x[0])+'<em>前往 ↓</em></li>'}).join("");
+  $("#todayProg").innerHTML=(n===4?"★ 今天的份量完成了！":"今日進度 "+n+"／4 項")+'<i style="--p:'+n*25+'%"></i>';
   return {ri:ri,li:li,ti:ti,wi:wi};
 }
 function buildToday(){
@@ -1054,6 +1083,30 @@ renderStats();
 var start="t-"+(location.hash||"").slice(1);
 go(BUILD[start]?start:"t-today");
 window.scrollTo(0,0);
+})();
+</script>
+<script>/* 記住上次學到哪裡、看過哪些分頁；分頁底部的「下一步」 */
+(function(){
+var KEY="life", NEXT=null;
+var nav=document.querySelector("nav"); if(!nav)return;
+var bs=[].slice.call(nav.querySelectorAll("[data-target],[data-go]"));
+function g(k){try{return localStorage.getItem(k)||""}catch(e){return ""}}
+function s(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function label(b){return b.firstChild.textContent.trim()}
+var box=null;
+if(NEXT){box=document.createElement("div");box.className="nextstep";var ref=document.querySelector(".epnav");ref.parentNode.insertBefore(box,ref);
+  box.addEventListener("click",function(e){var b=e.target.closest("[data-n]");if(b)bs[+b.dataset.n].click()})}
+function upd(){
+  var i=0;bs.forEach(function(b,k){if(b.getAttribute("aria-selected")==="true")i=k});
+  var id=bs[i].dataset.target||bs[i].dataset.go, seen=g("uta_seen_"+KEY).split(",").filter(Boolean);
+  if(seen.indexOf(id)<0){seen.push(id);s("uta_seen_"+KEY,seen.join(","))}
+  s("uta_last",JSON.stringify({k:KEY,h:id.replace(KEY==="life"?/^t-/:/^$/,""),t:label(bs[i])}));
+  if(NEXT){bs.forEach(function(b){b.classList.toggle("seen",seen.indexOf(b.dataset.target)>=0)});
+    box.innerHTML=i<bs.length-1?'<button type="button" class="btn" data-n="'+(i+1)+'">下一步：'+label(bs[i+1])+' →</button>'
+      :'<a class="btn" href="'+NEXT[0]+'">本集完成，前往 '+NEXT[1]+' →</a>'}
+}
+new MutationObserver(upd).observe(nav,{subtree:true,attributes:true,attributeFilter:["aria-selected"]});
+upd();
 })();
 </script>
 </body>

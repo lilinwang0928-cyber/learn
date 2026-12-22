@@ -92,21 +92,21 @@ function setMode(m){
   document.querySelectorAll(".uv-seg button").forEach(function(b){ b.setAttribute("aria-pressed",b.dataset.mode===m?"true":"false"); });
   var tip=document.getElementById("uv-tip");
   if(tip) tip.textContent=m==="voicevox"?"日文錄音：VOICEVOX:四国めたん。沒有錄到的句子會自動改用瀏覽器語音。":
-    m==="kokoro"?"日文錄音：Kokoro AI。沒有錄到的句子會自動改用瀏覽器語音。":"日文用這台裝置內建的語音播放；聲音不清楚時，可改選 VOICEVOX 錄音。";
+    m==="kokoro"?"日文錄音：Kokoro AI。沒有錄到的句子會自動改用瀏覽器語音。":"聲音不清楚？改選 VOICEVOX 錄音試試。";
 }
 function bar(){
   if(document.getElementById("uv-bar")) return;
   var st=document.createElement("style");
   st.textContent=
-  ".uv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;max-width:900px;margin:10px auto 0;padding:0;font-family:inherit}"+
+  ".uv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;max-width:1040px;margin:10px auto 0;padding:0;font-family:inherit}"+
   ".uv-bar .uv-lab{font-size:.8rem;color:#6E675C;margin-right:-2px}"+
   ".uv-seg{display:inline-flex;border:1px solid #E4DBCB;border-radius:999px;background:#FFFDF8;padding:2px}"+
-  ".uv-seg button,.uv-ref{font:inherit;font-size:.8rem;border:0;background:transparent;color:#2A2723;padding:5px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}"+
+  ".uv-seg button,.uv-ref{font:inherit;font-size:.8rem;border:0;background:transparent;color:#2A2723;padding:5px 12px;min-height:36px;border-radius:999px;cursor:pointer;white-space:nowrap}"+
   ".uv-seg button[aria-pressed=true]{background:var(--c,var(--ai,#2E4A6B));color:#fff;font-weight:700}"+
   ".uv-ref{border:1px solid #E4DBCB;background:#FFFDF8}"+
   ".uv-ref:hover,.uv-seg button:hover{outline:1px solid var(--c,var(--ai,#2E4A6B))}"+
   ".uv-seg button:focus-visible,.uv-ref:focus-visible{outline:2px solid var(--c,var(--ai,#2E4A6B));outline-offset:1px}"+
-  ".uv-tip{flex-basis:100%;text-align:right;font-size:.72rem;color:#6E675C;margin-top:-4px}"+
+  ".uv-tip{flex-basis:100%;text-align:right;font-size:.78rem;color:#6E675C;margin-top:-4px}"+
   "body>.uv-bar{padding:0 16px}"+
   "@media(max-width:520px){.uv-bar .uv-lab{display:none}.uv-seg button,.uv-ref{padding:5px 10px}.uv-tip{text-align:right}}";
   document.head.appendChild(st);
@@ -134,7 +134,7 @@ if(document.readyState==="loading") document.addEventListener("DOMContentLoaded"
   --bg:#F6F1E6; --paper:#FFFDF8; --sumi:#2A2723; --muted:#6E675C;
   --rule:#E4DBCB; --pale:#EFE9DC; --shu:#C2412D;
   --ok:#4F8A5B; --ok-soft:#E8F1E8; --ng:#C2412D; --ng-soft:#F8ECE8;
-  --c:#C9502F;--c-d:#A23C22;--c-soft:#F8ECE6;--c2:#2E4A6B;--irr:#F6DFCF;--shu-d:#A23C22;--band:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 22px),linear-gradient(135deg,#B8452A,#DE7148);
+  --c:#B8462A;--c-d:#A23C22;--c-soft:#F8ECE6;--c2:#2E4A6B;--irr:#F6DFCF;--shu-d:#A23C22;--band:repeating-linear-gradient(0deg,rgba(255,255,255,.06) 0 1px,transparent 1px 22px),linear-gradient(135deg,#B8452A,#DE7148);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -303,6 +303,38 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:22px 0 6px;
 .vcard.irr{background:var(--irr);border-color:#E3A878}
 .vcard .n{font-size:.82rem;color:var(--c2);font-weight:700}
 .chip.irr{background:var(--irr);border-color:#E3A878}
+
+/* ── 2026-12 版面更新 ── */
+.crumb{padding:6px 0;margin-bottom:6px;font-size:.84rem}
+header h1{font-size:clamp(1.25rem,5.4vw,2.5rem)}
+.epnav small{font-size:.78rem}
+header .sub{opacity:.95}
+.eyebrow{font-size:.78rem;letter-spacing:.16em;opacity:.95}
+nav button{min-height:40px}
+nav button.seen:not([aria-selected="true"]){background:var(--c-soft);border-color:transparent;color:var(--c-d)}
+nav button.seen:not([aria-selected="true"])::after{content:" ✓";font-weight:700}
+.goals{border-left:1px solid var(--rule);background:var(--c-soft)}
+.goallist label:hover{background:rgba(255,255,255,.6)}
+.goallist input:checked+span{color:#3C7048}
+.goalcount{font-weight:700;color:var(--c-d)}
+.note a{display:inline-block;padding:6px 0}
+#t1:not([hidden]){display:flex;flex-direction:column}
+#t1>.watch{order:-1}
+@media(min-width:900px){
+  .wrap{max-width:1040px}
+  header.epband{margin:16px 0 0;border-radius:16px}
+  #t1:not([hidden]){display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:16px;align-items:start;grid-template-rows:auto 1fr}
+  #t1>.card{margin:0}
+  #t1>.watch{grid-column:1;grid-row:1/span 2}
+  #t1>.goals{grid-column:2;grid-row:1}
+  #t1>.jot{grid-column:2;grid-row:2}
+}
+td.jp,td .jp{word-break:keep-all;overflow-wrap:break-word}
+@media(max-width:640px){th{white-space:normal}th,td{padding:7px 5px;font-size:.84rem}td.jp{font-size:.98rem}}
+td.ck{text-align:center;vertical-align:middle}td.ck input{width:24px;height:24px;margin:0;accent-color:var(--c)}
+.nextstep{text-align:center;margin:22px 0 0}
+.nextstep .btn{display:inline-block;font-size:1rem;padding:13px 26px;border-radius:999px;text-decoration:none;margin:0}
+@media(max-width:640px){.nextstep .btn{display:block;width:100%}}
 </style>
 </head>
 <body>
@@ -340,7 +372,7 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:22px 0 6px;
       <li><label><input type="checkbox"><span>用日文說出今天幾月幾號</span></label></li>
     </ul>
   </div>
-  <div class="card">
+  <div class="card watch">
     <h2>日期是日語裡最「不講理」的一塊</h2>
     <p>1 到 10 號幾乎每一個都是<b>特殊唸法</b>（訓讀），跟數字本身對不起來——這正是為什麼要用「唱」的把它們背下來。旋律會幫你記住 <span class="jp">ついたち・ふつか・みっか</span> 這串本來很難的音，之後 11 號以後才回到「數字＋にち」的規則。</p>
     <div id="videoZone">
@@ -361,7 +393,7 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:22px 0 6px;
     </table>
   </div>
 
-  <div class="card">
+  <div class="card jot">
     <h2>課堂筆記</h2>
     <p class="note">只存在這台裝置。</p>
     <textarea id="notes" placeholder="例：20日 はつか 學生最容易忘，下次用生日連結……"></textarea>
@@ -389,7 +421,7 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:22px 0 6px;
         <div class="num">選一個日期</div>
         <div class="big jp">？</div>
         <div class="rom"></div>
-        <div class="hint">點左邊任一天，會唸出來並告訴你是規則還是特殊。</div>
+        <div class="hint">點日曆任一天，會唸出來並告訴你是規則還是特殊。</div>
       </div>
     </div>
   </div>
@@ -493,7 +525,7 @@ footer{text-align:center;font-size:.76rem;color:var(--muted);padding:22px 0 6px;
   <a class="prev" href="ep2-atama-kata-hiza-pon.html"><small>← 上一站</small><b>EP2 頭・肩・膝ぽん</b></a>
   <a class="next" href="ep4-days-of-week.html"><small>下一站 →</small><b>EP4 曜日の歌</b></a>
 </div>
-<footer class="jp">唱歌學日文 第 3 集 互動學習單 · build 2026-12-09b</footer>
+<footer class="jp">唱歌學日文 第 3 集 互動學習單 · build 2026-12-22</footer>
 </div>
 
 <script>
@@ -775,7 +807,7 @@ function buildQuiz(){
 }
 function checkin(){
   if(window.__showReview)window.__showReview();
-  var today=new Date().toISOString().slice(0,10);
+  var today=(function(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)})(new Date());
   var days=(LS.get("ep3_days")||"").split(",").filter(Boolean);
   if(days.indexOf(today)<0){ days.push(today); LS.set("ep3_days",days.join(",")); }
   document.getElementById("checkin").textContent="累積練習天數："+days.length+" 天（最近一次 "+today+"）";
@@ -847,6 +879,37 @@ if(tb)tb.addEventListener("click",function(){
 var b=document.querySelector('[data-target="'+id+'"],[data-go="'+id+'"]');if(!b)return;b.click();
 setTimeout(function(){var n=b.closest("nav,[role=tablist]")||b;n.scrollIntoView({block:"start",behavior:"smooth"})},80)}
 window.addEventListener("hashchange",h);if(document.readyState==="complete")h();else window.addEventListener("load",h)})();
+</script>
+<script>/* 記住上次學到哪裡、看過哪些分頁；分頁底部的「下一步」 */
+(function(){
+var KEY="ep3", NEXT=["ep4-days-of-week.html", "EP4 曜日の歌"];
+var nav=document.querySelector("nav"); if(!nav)return;
+var bs=[].slice.call(nav.querySelectorAll("[data-target],[data-go]"));
+function g(k){try{return localStorage.getItem(k)||""}catch(e){return ""}}
+function s(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function label(b){return b.firstChild.textContent.trim()}
+var box=null;
+if(NEXT){box=document.createElement("div");box.className="nextstep";var ref=document.querySelector(".epnav");ref.parentNode.insertBefore(box,ref);
+  box.addEventListener("click",function(e){var b=e.target.closest("[data-n]");if(b)bs[+b.dataset.n].click()})}
+function upd(){
+  var i=0;bs.forEach(function(b,k){if(b.getAttribute("aria-selected")==="true")i=k});
+  var id=bs[i].dataset.target||bs[i].dataset.go, seen=g("uta_seen_"+KEY).split(",").filter(Boolean);
+  if(seen.indexOf(id)<0){seen.push(id);s("uta_seen_"+KEY,seen.join(","))}
+  s("uta_last",JSON.stringify({k:KEY,h:id.replace(KEY==="life"?/^t-/:/^$/,""),t:label(bs[i])}));
+  if(NEXT){bs.forEach(function(b){b.classList.toggle("seen",seen.indexOf(b.dataset.target)>=0)});
+    box.innerHTML=i<bs.length-1?'<button type="button" class="btn" data-n="'+(i+1)+'">下一步：'+label(bs[i+1])+' →</button>'
+      :'<a class="btn" href="'+NEXT[0]+'">本集完成，前往 '+NEXT[1]+' →</a>'}
+}
+new MutationObserver(upd).observe(nav,{subtree:true,attributes:true,attributeFilter:["aria-selected"]});
+upd();
+})();
+</script>
+<script>/* 自我檢核改成可勾選 */
+(function(){var K="ep3_self",v="";try{v=localStorage.getItem(K)||""}catch(e){}
+var on=v.split(","),c=[].slice.call(document.querySelectorAll("#t5 td")).filter(function(t){return t.textContent.trim()==="□"});
+c.forEach(function(t,i){var x=document.createElement("input");x.type="checkbox";x.checked=on.indexOf(String(i))>=0;x.setAttribute("aria-label","做到了："+t.parentNode.cells[0].textContent.trim());
+t.textContent="";t.className="ck";t.appendChild(x);
+x.addEventListener("change",function(){try{localStorage.setItem(K,c.map(function(d,j){return d.firstChild.checked?j:""}).filter(String).join(","))}catch(e){}})})})();
 </script>
 </body>
 </html>
