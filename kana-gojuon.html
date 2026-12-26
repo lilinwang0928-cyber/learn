@@ -536,6 +536,9 @@ nav button small,nav .home small{font-size:.68rem;letter-spacing:.06em}
 .jump button .jr,.srow .kk button .kr,.pairbox .pp button .pr{font-size:.66rem}
 .pairbox .hint,.vrow .zh{font-size:.8rem}
 .card p{font-size:.92rem}
+#k-video{scroll-margin-top:100px}
+.kvlab{display:block;font-weight:700;margin:4px 0 8px}
+.kvnote{width:100%;font:inherit;font-size:1rem;line-height:1.8;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff;color:inherit;resize:vertical}
 .ktile .ky{font-size:.76rem;color:#4F4A42}.ktile .kn{font-size:.68rem;color:#6E675C}
 </style>
 </head>
@@ -720,6 +723,7 @@ nav button small,nav .home small{font-size:.68rem;letter-spacing:.06em}
   <div class="toolbar">
     <button class="btn" id="k-rand">🎲 隨機抽一個</button>
     <button class="btn ghost" id="k-hide">遮住讀音</button>
+    <button class="btn ghost" type="button" onclick="document.getElementById('k-video').scrollIntoView({behavior:'smooth'})">▶ 看影片</button>
   </div>
   <div class="klegend">
     <span><i style="background:#E9EEF4"></i>1–10</span><span><i style="background:#EAF1E3"></i>11–20</span>
@@ -727,6 +731,18 @@ nav button small,nav .home small{font-size:.68rem;letter-spacing:.06em}
     <span><i style="background:#EEEAF4"></i>41–48</span><span>建議一天一色、十個字</span>
   </div>
   <div class="ktiles" id="k-tiles"></div>
+
+  <h2 id="k-video">影片：漢字日本</h2>
+  <p class="note">同樣是漢字，<b>日本人說的和你想的不一樣</b>。點完上面 48 個字，再看影片，留意哪些字的意思和中文不同。</p>
+  <div class="video">
+    <iframe id="kanji-frame" src="https://www.youtube-nocookie.com/embed/kJv-AdQpZgQ?enablejsapi=1&amp;rel=0" title="漢字日本"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  <p class="vfallback">影片沒有顯示或無法播放？<a href="https://youtu.be/kJv-AdQpZgQ" target="_blank" rel="noopener">點此在 YouTube 開啟 ↗</a></p>
+  <label class="kvlab" for="k-vnote">寫下三個和你想的不一樣的漢字</label>
+  <textarea id="k-vnote" class="kvnote" rows="4" placeholder="漢字／我以為的意思／日文真正的意思"></textarea>
+  <p class="note" style="margin-top:4px">寫完自動儲存，只存在這台裝置。</p>
 </section>
 
 <!-- ============ 唱歌 ============ -->
@@ -882,7 +898,7 @@ nav button small,nav .home small{font-size:.68rem;letter-spacing:.06em}
     </div>
   </div>
 </div>
-<footer style="text-align:center;font-size:.72rem;color:var(--muted);padding:20px 16px 30px;border-top:1px solid var(--rule)">五十音・寫聽讀 · 唱歌學日文系列 基礎篇 · build 2026-12-09b · 單檔 HTML，無外部相依</footer>
+<footer style="text-align:center;font-size:.72rem;color:var(--muted);padding:20px 16px 30px;border-top:1px solid var(--rule)">五十音・寫聽讀 · 唱歌學日文系列 基礎篇 · build 2026-12-26 · 單檔 HTML，無外部相依</footer>
 </main>
 
 <script>
@@ -1707,6 +1723,12 @@ function upd(){
 new MutationObserver(upd).observe(nav,{subtree:true,attributes:true,attributeFilter:["aria-selected"]});
 upd();
 })();
+</script>
+<script>/* 漢字影片：筆記自動儲存、離開分頁時暫停 */
+(function(){var t=document.getElementById("k-vnote"),f=document.getElementById("kanji-frame"),s=document.getElementById("t-kanji");
+try{t.value=localStorage.getItem("kana_kvnote")||""}catch(e){}
+t.addEventListener("input",function(){try{localStorage.setItem("kana_kvnote",t.value)}catch(e){}});
+new MutationObserver(function(){if(s.hidden&&f.contentWindow)f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":[]}',"*")}).observe(s,{attributes:true,attributeFilter:["hidden"]})})();
 </script>
 </body>
 </html>
