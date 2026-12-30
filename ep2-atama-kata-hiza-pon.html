@@ -199,6 +199,11 @@ input[type=range]{width:180px;vertical-align:middle;accent-color:var(--c)}
 
 .embed{position:relative;padding-bottom:56.25%;height:0;border-radius:12px;overflow:hidden;border:1px solid var(--rule);background:#E9E2D2}
 .embed iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ytPoster{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;cursor:pointer;background:var(--c);color:#fff;font:inherit}
+.ytPoster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ytPoster .pl{position:absolute;inset:0;margin:auto;width:68px;height:68px;border-radius:50%;background:var(--c);border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:1.6rem;padding-left:5px;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.ytPoster .pt{position:absolute;left:12px;bottom:12px;background:rgba(0,0,0,.72);border-radius:999px;padding:4px 14px;font-size:.88rem;font-weight:700}
+.ytPoster:hover .pl{background:var(--c-d)}.ytPoster:focus-visible{outline:3px solid #fff;outline-offset:-6px}
 .videoCard{display:flex;align-items:center;gap:16px;text-decoration:none;color:inherit;
   border:1px solid var(--rule);border-radius:12px;padding:16px;margin:10px 0;background:var(--paper)}
 .videoCard:hover{border-color:var(--c)}
@@ -363,9 +368,10 @@ td.ck{text-align:center;vertical-align:middle}td.ck input{width:24px;height:24px
     <p>這首歌把八個身體部位掛在固定的節拍上：<b>手先動，嘴才動</b>。對初學者來說，動作提供了記憶的掛勾——摸到膝蓋的同時說出 <b class="jp">ひざ</b>，詞就不是被背下來的，而是被做出來的。</p>
     <div id="videoZone">
       <div class="embed">
-        <iframe id="ytFrame" src="https://www.youtube-nocookie.com/embed/fa1Orekgx4Y"
-                title="頭・肩・膝ぽん" allowfullscreen
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"></iframe>
+        <button type="button" class="ytPoster" id="ytPoster" data-v="fa1Orekgx4Y" data-t="頭・肩・膝ぽん" aria-label="播放影片：頭・肩・膝ぽん">
+          <img src="https://i.ytimg.com/vi/fa1Orekgx4Y/hqdefault.jpg" alt="" decoding="async" onerror="this.remove()">
+          <span class="pl" aria-hidden="true">▶</span><span class="pt">播放影片</span>
+        </button>
       </div>
       <p class="note" style="margin-top:6px">影片無法播放？<a href="https://youtu.be/fa1Orekgx4Y" target="_blank" rel="noopener" style="color:var(--matcha-d)">在 YouTube 開啟</a></p>
     </div>
@@ -550,7 +556,7 @@ td.ck{text-align:center;vertical-align:middle}td.ck input{width:24px;height:24px
   <a class="prev" href="ep1-kirakira.html"><small>← 上一站</small><b>EP1 きらきら星</b></a>
   <a class="next" href="ep3-days-of-month.html"><small>下一站 →</small><b>EP3 一日二日三日の歌</b></a>
 </div>
-<footer class="jp">唱歌學日文 第 2 集 互動學習單 · build 2026-12-22</footer>
+<footer class="jp">唱歌學日文 第 2 集 互動學習單 · build 2026-12-30</footer>
 </div>
 
 <script>
@@ -612,16 +618,23 @@ document.addEventListener("click",function(e){
 
 /* 影片降級 */
 (function(){
-  var zone=document.getElementById("videoZone"), fr=document.getElementById("ytFrame");
-  if(!zone||!fr) return;
-  var ok=false;
-  fr.addEventListener("load",function(){ok=true;});
-  setTimeout(function(){
-    if(ok) return;
-    zone.innerHTML='<a class="videoCard" href="https://youtu.be/fa1Orekgx4Y" target="_blank" rel="noopener">'+
+  var zone=document.getElementById("videoZone"), po=document.getElementById("ytPoster");
+  if(!zone||!po) return;
+  po.addEventListener("click",function(){
+    var fr=document.createElement("iframe"), ok=false;
+    fr.id="ytFrame"; fr.title=po.dataset.t; fr.allowFullscreen=true;
+    fr.allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture";
+    fr.referrerPolicy="strict-origin-when-cross-origin";
+    fr.addEventListener("load",function(){ ok=true; });
+    fr.src="https://www.youtube-nocookie.com/embed/"+po.dataset.v+"?autoplay=1&playsinline=1&rel=0";
+    po.replaceWith(fr); fr.focus();
+    setTimeout(function(){
+      if(ok) return;
+      zone.innerHTML='<a class="videoCard" href="https://youtu.be/fa1Orekgx4Y" target="_blank" rel="noopener">'+
       '<span class="play">▶</span><span class="vtxt"><b>播放〈頭・肩・膝ぽん〉</b>'+
-      '<i>此環境不支援內嵌，點擊在 YouTube 開啟</i></span></a>';
-  },4000);
+      '<i>此環境不支援內嵌，點擊在 YouTube 開啟</i></span></a>'
+    },8000);
+  });
 })();
 
 /* 筆記 */
@@ -897,6 +910,20 @@ var on=v.split(","),c=[].slice.call(document.querySelectorAll("#t5 td")).filter(
 c.forEach(function(t,i){var x=document.createElement("input");x.type="checkbox";x.checked=on.indexOf(String(i))>=0;x.setAttribute("aria-label","做到了："+t.parentNode.cells[0].textContent.trim());
 t.textContent="";t.className="ck";t.appendChild(x);
 x.addEventListener("change",function(){try{localStorage.setItem(K,c.map(function(d,j){return d.firstChild.checked?j:""}).filter(String).join(","))}catch(e){}})})})();
+</script>
+<script>/* 背景預先抓好接下來會開的頁面，點下去就不用等伺服器 */
+(function(){
+var L=["ep3-days-of-month.html", "index.html"], done={}, c=navigator.connection||{};
+if(!/^https?:/.test(location.protocol)||!window.fetch)return;
+function get(u){if(!u||done[u])return;done[u]=1;fetch(u,{priority:"low",credentials:"same-origin"}).then(function(r){return r.text()}).catch(function(){delete done[u]})}
+function near(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var m=(a.getAttribute("href")||"").match(/^([\w-]+\.html)(#.*)?$/);if(m)get(m[1])}
+document.addEventListener("pointerover",near,{passive:true});document.addEventListener("touchstart",near,{passive:true});
+if(c.saveData||/2g/.test(c.effectiveType||""))return;
+window.addEventListener("load",function(){setTimeout(function(){
+  var q=L.slice();
+  (function next(){var u=q.shift();if(!u)return;get(u);setTimeout(next,250)})();
+},600)});
+})();
 </script>
 </body>
 </html>

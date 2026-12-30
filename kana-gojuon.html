@@ -898,7 +898,7 @@ nav button small,nav .home small{font-size:.68rem;letter-spacing:.06em}
     </div>
   </div>
 </div>
-<footer style="text-align:center;font-size:.72rem;color:var(--muted);padding:20px 16px 30px;border-top:1px solid var(--rule)">五十音・寫聽讀 · 唱歌學日文系列 基礎篇 · build 2026-12-26 · 單檔 HTML，無外部相依</footer>
+<footer style="text-align:center;font-size:.72rem;color:var(--muted);padding:20px 16px 30px;border-top:1px solid var(--rule)">五十音・寫聽讀 · 唱歌學日文系列 基礎篇 · build 2026-12-30 · 單檔 HTML，無外部相依</footer>
 </main>
 
 <script>
@@ -1081,7 +1081,7 @@ $$("nav button").forEach(function(b){
     if(typeof stopSong==="function"&&b.dataset.go!=="t-song")stopSong();
     if(typeof stopWords==="function")stopWords();
     if(typeof stopMora==="function")stopMora();
-    if(b.dataset.go==="t-trace")sizePad();
+    if(b.dataset.go==="t-trace"){initTrace();sizePad()}
   });
 });
 
@@ -1276,7 +1276,9 @@ cv.addEventListener("touchmove",move,{passive:false});
 window.addEventListener("touchend",end);
 $("#tr-clear").addEventListener("click",clearPad);
 window.addEventListener("resize",sizePad);
-buildTraceList();
+/* 描寫頁點開時才建立，加快開啟速度 */
+var traceReady=false;
+function initTrace(){if(traceReady)return;traceReady=true;buildTraceList()}
 setTimeout(sizePad,60);
 
 /* ========== 聽寫 ========== */
@@ -1729,6 +1731,20 @@ upd();
 try{t.value=localStorage.getItem("kana_kvnote")||""}catch(e){}
 t.addEventListener("input",function(){try{localStorage.setItem("kana_kvnote",t.value)}catch(e){}});
 new MutationObserver(function(){if(s.hidden&&f.contentWindow)f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":[]}',"*")}).observe(s,{attributes:true,attributeFilter:["hidden"]})})();
+</script>
+<script>/* 背景預先抓好接下來會開的頁面，點下去就不用等伺服器 */
+(function(){
+var L=["index.html","ep1-kirakira.html"], done={}, c=navigator.connection||{};
+if(!/^https?:/.test(location.protocol)||!window.fetch)return;
+function get(u){if(!u||done[u])return;done[u]=1;fetch(u,{priority:"low",credentials:"same-origin"}).then(function(r){return r.text()}).catch(function(){delete done[u]})}
+function near(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var m=(a.getAttribute("href")||"").match(/^([\w-]+\.html)(#.*)?$/);if(m)get(m[1])}
+document.addEventListener("pointerover",near,{passive:true});document.addEventListener("touchstart",near,{passive:true});
+if(c.saveData||/2g/.test(c.effectiveType||""))return;
+window.addEventListener("load",function(){setTimeout(function(){
+  var q=L.slice();
+  (function next(){var u=q.shift();if(!u)return;get(u);setTimeout(next,250)})();
+},600)});
+})();
 </script>
 </body>
 </html>

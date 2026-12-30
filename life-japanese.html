@@ -616,7 +616,7 @@ button.stat i::before{content:"";display:block;height:100%;width:var(--p);backgr
   <a class="prev" href="ep5-numbers-1-100.html"><small>← 上一站</small><b>EP5 数字の歌</b></a>
   <a class="next" href="index.html#h-ext"><small>下一站 →</small><b>延伸學習</b></a>
 </div>
-<footer class="jp">唱歌學日文 進階篇 日語生活學習單 · build 2026-12-22</footer>
+<footer class="jp">唱歌學日文 進階篇 日語生活學習單 · build 2026-12-30</footer>
 </div>
 <div class="tip" id="tip" role="status" aria-live="polite"></div>
 
@@ -1107,6 +1107,20 @@ function upd(){
 }
 new MutationObserver(upd).observe(nav,{subtree:true,attributes:true,attributeFilter:["aria-selected"]});
 upd();
+})();
+</script>
+<script>/* 背景預先抓好接下來會開的頁面，點下去就不用等伺服器 */
+(function(){
+var L=["index.html"], done={}, c=navigator.connection||{};
+if(!/^https?:/.test(location.protocol)||!window.fetch)return;
+function get(u){if(!u||done[u])return;done[u]=1;fetch(u,{priority:"low",credentials:"same-origin"}).then(function(r){return r.text()}).catch(function(){delete done[u]})}
+function near(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var m=(a.getAttribute("href")||"").match(/^([\w-]+\.html)(#.*)?$/);if(m)get(m[1])}
+document.addEventListener("pointerover",near,{passive:true});document.addEventListener("touchstart",near,{passive:true});
+if(c.saveData||/2g/.test(c.effectiveType||""))return;
+window.addEventListener("load",function(){setTimeout(function(){
+  var q=L.slice();
+  (function next(){var u=q.shift();if(!u)return;get(u);setTimeout(next,250)})();
+},600)});
 })();
 </script>
 </body>

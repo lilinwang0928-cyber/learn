@@ -622,7 +622,7 @@ details.nt p{padding:0 0 14px;max-width:46em}
   </div>
 </section>
 
-<footer class="jp">唱歌學日文 系列總覽 · 基礎篇＋五集＋延伸學習 · build 2026-12-26</footer>
+<footer class="jp">唱歌學日文 系列總覽 · 基礎篇＋五集＋延伸學習 · build 2026-12-30</footer>
 </div>
 
 <!-- 影片視窗 -->
@@ -749,12 +749,15 @@ var host=document.getElementById("vids");
 VIDS.forEach(function(id,i){
   var b=document.createElement("button");
   b.type="button"; b.className="vid";
-  b.innerHTML='<div class="th" style="background-image:url(https://i.ytimg.com/vi/'+id+'/hqdefault.jpg)">'+
+  b.innerHTML='<div class="th" data-bg="https://i.ytimg.com/vi/'+id+'/mqdefault.jpg">'+
     '<span class="num">'+NUMS[i]+' '+VINFO[i].tag+'</span></div>'+
     '<div class="meta"><div class="vt">'+VINFO[i].t+'</div><div class="vd">'+VINFO[i].d+'</div><div class="va">YouTube</div></div>';
   b.setAttribute("aria-label","播放延伸影片："+VINFO[i].t);
   b.addEventListener("click",function(){ openVid(id, VINFO[i].t); });
   host.appendChild(b);
+  /* 捲到附近才抓縮圖與影片標題 */
+  b._load=function(){
+    var th=b.querySelector(".th"); th.style.backgroundImage="url("+th.dataset.bg+")";
   /* 嘗試抓取影片標題，失敗就保留預設文字 */
   if(window.fetch){
     fetch("https://noembed.com/embed?url="+encodeURIComponent("https://www.youtube.com/watch?v="+id))
@@ -763,7 +766,16 @@ VIDS.forEach(function(id,i){
         if(j&&j.title){ b.querySelector(".va").textContent="YouTube："+j.title+(j.author_name?("（"+j.author_name+"）"):""); }
       }).catch(function(){});
   }
+  };
 });
+
+(function(){
+  var v=[].slice.call(host.children);
+  function all(){v.forEach(function(b){if(b._load){b._load();b._load=null}})}
+  if(!("IntersectionObserver" in window)){all();return}
+  var io=new IntersectionObserver(function(es){if(es.some(function(e){return e.isIntersecting})){io.disconnect();all()}},{rootMargin:"600px"});
+  io.observe(host);
+})();
 
 var modal=document.getElementById("modal"), mFrame=document.getElementById("mFrame"),
     mTitle=document.getElementById("mTitle"), mLink=document.getElementById("mLink"), lastFocus=null;
@@ -784,6 +796,20 @@ document.getElementById("mClose").addEventListener("click",closeVid);
 modal.addEventListener("click",function(e){ if(e.target===modal) closeVid(); });
 document.addEventListener("keydown",function(e){ if(!modal.hidden&&e.key==="Escape") closeVid(); });
 
+})();
+</script>
+<script>/* 背景預先抓好接下來會開的頁面，點下去就不用等伺服器 */
+(function(){
+var L=["kana-gojuon.html", "ep1-kirakira.html", "ep2-atama-kata-hiza-pon.html", "ep3-days-of-month.html", "ep4-days-of-week.html", "ep5-numbers-1-100.html", "life-japanese.html"], done={}, c=navigator.connection||{};
+if(!/^https?:/.test(location.protocol)||!window.fetch)return;
+function get(u){if(!u||done[u])return;done[u]=1;fetch(u,{priority:"low",credentials:"same-origin"}).then(function(r){return r.text()}).catch(function(){delete done[u]})}
+function near(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var m=(a.getAttribute("href")||"").match(/^([\w-]+\.html)(#.*)?$/);if(m)get(m[1])}
+document.addEventListener("pointerover",near,{passive:true});document.addEventListener("touchstart",near,{passive:true});
+if(c.saveData||/2g/.test(c.effectiveType||""))return;
+window.addEventListener("load",function(){setTimeout(function(){
+  var q=L.slice();var g=document.getElementById("rgo");if(g)q.unshift(g.getAttribute("href").split("#")[0]);
+  (function next(){var u=q.shift();if(!u)return;get(u);setTimeout(next,250)})();
+},600)});
 })();
 </script>
 </body>
